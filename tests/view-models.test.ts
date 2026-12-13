@@ -41,9 +41,10 @@ const state: AppState = {
   changes: [
     { importRow: 5, field: '存放地点', before: '二楼', after: '四楼', changedAt: '2026-12-08T09:00:00+08:00', collectorId: 'A' }
   ],
-  settings: { collectorId: 'A', photoQuality: 'normal', continuousScan: false },
+  settings: { collectorId: 'A', photoQuality: 'normal', continuousScan: false, primaryKeyFields: [], qrDetectedFields: [], importRules: [], importRulesAt: '' },
   archivedAt: null,
-  columns: CANONICAL_COLUMNS
+  columns: CANONICAL_COLUMNS,
+  primaryKeyMappings: []
 }
 
 describe('buildHomeSummary', () => {

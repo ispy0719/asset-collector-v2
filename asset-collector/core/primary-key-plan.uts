@@ -1,0 +1,77 @@
+import type { ImportedAsset } from './importer.uts'
+
+export type PrimaryKeyPlanRow = {
+  importRow: number
+  /** 使用的字段下标；-1 表示所有主键都不可用。 */
+  keyIndex: number
+}
+
+export type PrimaryKeyPlan = {
+  fields: string[]
+  rows: PrimaryKeyPlanRow[]
+  excludedRows: number[]
+  coveredCounts: number[]
+}
+
+function fieldValueOf(asset: ImportedAsset, field: string): string {
+  const value: string | null = asset.fields[field]
+  return value == null ? '' : value.trim()
+}
+
+/** 统计某个字段每个非空值出现次数；空值不参与唯一性判断。 */
+function buildCounts(assets: ImportedAsset[], field: string): Record<string, number> {
+  const counts: Record<string, number> = {} as Record<string, number>
+  for (let i: number = 0; i < assets.length; i++) {
+    const value: string = fieldValueOf(assets[i], field)
+    if (value.length == 0) {
+      continue
+    }
+    const current: number | null = counts[value]
+    counts[value] = (current == null ? 0 : current) + 1
+  }
+  return counts
+}
+
+/**
+ * 行级主键链解析：
+ * 每行按字段顺序找第一个「非空且整表唯一」的值。
+ * 当前字段为空或重复时自动看下一个字段；全部不可用则排除。
+ *
+ * 「整表唯一」同时满足：
+ *   - 问题行内只出现一次
+ *   - 不与已覆盖的正常行撞值
+ */
+export function buildPrimaryKeyPlan(assets: ImportedAsset[], fields: string[]): PrimaryKeyPlan {
+  const counts: Record<string, number>[] = []
+  for (let i: number = 0; i < fields.length; i++) {
+    counts.push(buildCounts(assets, fields[i]))
+  }
+  const coveredCounts: number[] = []
+  for (let i: number = 0; i < fields.length; i++) {
+    coveredCounts.push(0)
+  }
+  const rows: PrimaryKeyPlanRow[] = []
+  const excludedRows: number[] = []
+  for (let i: number = 0; i < assets.length; i++) {
+    const asset = assets[i]
+    let keyIndex: number = -1
+    for (let f: number = 0; f < fields.length; f++) {
+      const value: string = fieldValueOf(asset, fields[f])
+      if (value.length == 0) {
+        continue
+      }
+      const count: number | null = counts[f][value]
+      if (count != null && count == 1) {
+        keyIndex = f
+        break
+      }
+    }
+    rows.push({ importRow: asset.importRow, keyIndex } as PrimaryKeyPlanRow)
+    if (keyIndex < 0) {
+      excludedRows.push(asset.importRow)
+    } else {
+      coveredCounts[keyIndex] += 1
+    }
+  }
+  return { fields, rows, excludedRows, coveredCounts } as PrimaryKeyPlan
+}

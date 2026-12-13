@@ -11,6 +11,7 @@ import {
   removeRecord,
   replaceAssetFields,
   setCollectorId,
+  setImportRules,
   setRecordCollectedAt,
   setRecordRemark,
   setRecordRemarkWithChange
@@ -35,6 +36,8 @@ describe('createEmptyState', () => {
     expect(state.settings.collectorId).toBe('')
     expect(state.settings.photoQuality).toBe('normal')
     expect(state.settings.continuousScan).toBe(false)
+    expect(state.settings.primaryKeyFields).toEqual([])
+    expect(state.primaryKeyMappings).toEqual([])
     expect(state.archivedAt).toBeNull()
     expect(state.schemaVersion).toBeGreaterThan(0)
   })
@@ -199,6 +202,69 @@ describe('setRecordRemarkWithChange', () => {
     const state = setRecordRemarkWithChange(createEmptyState(), 5, '待补充', 't', 'A')
     expect(countChangesFor(state, 5)).toBe(1)
     expect(countChangesFor(state, 6)).toBe(0)
+  })
+})
+
+describe('setImportRules', () => {
+  function fullState(): AppState {
+    const base = createEmptyState()
+    return {
+      ...base,
+      assets: [{ importRow: 2, code: 'F1', fields: { 财政编号: 'F1' } }],
+      records: [
+        { importRow: 2, status: '已采集', photos: [], collectedAt: '2026-12-08T10:00:00+08:00', remark: '旧备注' }
+      ],
+      changes: [change],
+      settings: {
+        ...base.settings,
+        collectorId: 'A',
+        photoQuality: 'high',
+        continuousScan: true,
+        primaryKeyFields: ['财政编号'],
+        qrDetectedFields: ['财政编号'],
+        importRules: [{ column: '旧字段', type: 'required', action: 'block' }],
+        importRulesAt: '2026-12-01T09:00:00+08:00'
+      },
+      archivedAt: '2026-12-02T09:00:00+08:00',
+      columns: ['财政编号', '资产编号'],
+      primaryKeyMappings: [
+        { primaryKey: 'AK1', fieldLabel: '财政编号', original: 'F1', row: 2, cz: '1', zc: '2' }
+      ]
+    }
+  }
+
+  it('replaces only importRules and importRulesAt', () => {
+    const base = fullState()
+    const rules = [
+      { column: '财政编号', type: 'required' as const, action: 'block' as const },
+      { column: '资产编号', type: 'unique' as const, action: 'warn' as const }
+    ]
+    const next = setImportRules(base, rules, '2026-12-13T20:27:00+08:00')
+
+    expect(next.settings.importRules).toEqual(rules)
+    expect(next.settings.importRulesAt).toBe('2026-12-13T20:27:00+08:00')
+    expect(next.settings.collectorId).toBe('A')
+    expect(next.settings.photoQuality).toBe('high')
+    expect(next.settings.continuousScan).toBe(true)
+    expect(next.settings.primaryKeyFields).toEqual(['财政编号'])
+    expect(next.settings.qrDetectedFields).toEqual(['财政编号'])
+
+    expect(next.assets).toBe(base.assets)
+    expect(next.records).toBe(base.records)
+    expect(next.changes).toBe(base.changes)
+    expect(next.columns).toBe(base.columns)
+    expect(next.primaryKeyMappings).toBe(base.primaryKeyMappings)
+    expect(next.archivedAt).toBe('2026-12-02T09:00:00+08:00')
+    expect(next.schemaVersion).toBe(base.schemaVersion)
+  })
+
+  it('does not mutate the input state', () => {
+    const base = fullState()
+    const next = setImportRules(base, [], '2026-12-13T20:27:00+08:00')
+    expect(next).not.toBe(base)
+    expect(next.settings).not.toBe(base.settings)
+    expect(base.settings.importRules).toHaveLength(1)
+    expect(base.settings.importRulesAt).toBe('2026-12-01T09:00:00+08:00')
   })
 })
 

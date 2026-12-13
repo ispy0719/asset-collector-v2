@@ -31,10 +31,41 @@ export type CollectionRecord = {
 
 export type PhotoQuality = 'normal' | 'high'
 
+export type ImportRuleType = 'required' | 'unique'
+export type ImportRuleAction = 'block' | 'warn'
+
+/** 导入校验规则：一条规则只管一个字段的一种检查。 */
+export type ImportRule = {
+  column: string
+  type: ImportRuleType
+  action: ImportRuleAction
+}
+
 export type Settings = {
   collectorId: string
   photoQuality: PhotoQuality
   continuousScan: boolean
+  /** 二维码主键链：按数组顺序逐个尝试；空数组表示按旧的财政编号/资产编号兜底。 */
+  primaryKeyFields: string[]
+  /** 扫码检测出的、二维码里实际包含且能对上导入表的列名。 */
+  qrDetectedFields: string[]
+  /** 上次导入使用的校验规则模板。 */
+  importRules: ImportRule[]
+  /** 规则模板最后保存时间，导入弹框用来提示“上次规则”。 */
+  importRulesAt: string
+}
+
+/**
+ * 标签工具导出的「资产二维码主键映射.csv」一行。
+ * row 是原 Excel 行号，与导入后的 importRow 对应。
+ */
+export type PrimaryKeyMapping = {
+  primaryKey: string
+  fieldLabel: string
+  original: string
+  row: number
+  cz: string
+  zc: string
 }
 
 export type AppState = {
@@ -46,6 +77,8 @@ export type AppState = {
   archivedAt: string | null
   /** 本次导入文件的真实表头列顺序，贯穿详情页渲染与「资产清单_更新.csv」导出。 */
   columns: string[]
+  /** 中文主键被标签工具转成 AK 哈希后的对照表；空数组表示未导入。 */
+  primaryKeyMappings: PrimaryKeyMapping[]
 }
 
 /**
@@ -81,7 +114,11 @@ export function createEmptyState(): AppState {
   const settings: Settings = {
     collectorId: '',
     photoQuality: 'normal',
-    continuousScan: false
+    continuousScan: false,
+    primaryKeyFields: [],
+    qrDetectedFields: [],
+    importRules: [],
+    importRulesAt: ''
   }
   const state: AppState = {
     schemaVersion: SCHEMA_VERSION,
@@ -90,7 +127,8 @@ export function createEmptyState(): AppState {
     changes: [],
     settings,
     archivedAt: null,
-    columns: CANONICAL_COLUMNS.slice()
+    columns: CANONICAL_COLUMNS.slice(),
+    primaryKeyMappings: []
   }
   return state
 }
@@ -103,7 +141,8 @@ function copyState(state: AppState): AppState {
     changes: state.changes,
     settings: state.settings,
     archivedAt: state.archivedAt,
-    columns: state.columns
+    columns: state.columns,
+    primaryKeyMappings: state.primaryKeyMappings
   }
   return next
 }
@@ -117,7 +156,34 @@ export function setCollectorId(state: AppState, value: string): AppState {
   next.settings = {
     collectorId: value,
     photoQuality: state.settings.photoQuality,
-    continuousScan: state.settings.continuousScan
+    continuousScan: state.settings.continuousScan,
+    primaryKeyFields: state.settings.primaryKeyFields,
+    qrDetectedFields: state.settings.qrDetectedFields,
+    importRules: state.settings.importRules,
+    importRulesAt: state.settings.importRulesAt
+  }
+  return next
+}
+
+/**
+ * 保存导入校验规则模板：只换 settings.importRules / importRulesAt，
+ * 其余 settings 字段与 assets / records / columns 等原样带过来，
+ * 避免页面自己拼整个 AppState 时漏抄字段。
+ */
+export function setImportRules(
+  state: AppState,
+  importRules: ImportRule[],
+  importRulesAt: string
+): AppState {
+  const next: AppState = copyState(state)
+  next.settings = {
+    collectorId: state.settings.collectorId,
+    photoQuality: state.settings.photoQuality,
+    continuousScan: state.settings.continuousScan,
+    primaryKeyFields: state.settings.primaryKeyFields,
+    qrDetectedFields: state.settings.qrDetectedFields,
+    importRules,
+    importRulesAt
   }
   return next
 }

@@ -114,3 +114,39 @@ describe('state persistence', () => {
     expect(restored.columns).not.toContain('二维码')
   })
 })
+
+describe('primary key mapping persistence', () => {
+  it('round-trips mappings through save/load', () => {
+    const state = createEmptyState()
+    state.primaryKeyMappings = [
+      {
+        primaryKey: 'AK1',
+        fieldLabel: '归属',
+        original: '内科',
+        row: 2,
+        cz: '3101010001',
+        zc: 'ZC-001'
+      }
+    ]
+    const restored = deserializeState(serializeState(state))
+    expect(restored.primaryKeyMappings).toHaveLength(1)
+    expect(restored.primaryKeyMappings[0].primaryKey).toBe('AK1')
+    expect(restored.primaryKeyMappings[0].fieldLabel).toBe('归属')
+    expect(restored.primaryKeyMappings[0].row).toBe(2)
+  })
+
+  it('defaults to an empty mapping list for old state files', () => {
+    const state = createEmptyState()
+    const minimal = JSON.stringify({
+      v: 2,
+      schemaVersion: state.schemaVersion,
+      archivedAt: null,
+      columns: state.columns,
+      settings: state.settings,
+      assets: [],
+      records: [],
+      changes: []
+    })
+    expect(deserializeState(minimal).primaryKeyMappings).toEqual([])
+  })
+})

@@ -83,6 +83,12 @@ export default {
       } catch (error) {
         console.log('读取本地状态失败：' + error.toString())
       }
+      // 没有资产清单时不展示任何采集记录：清空列表，模板只留「先导入清单」提示。
+      if (getState().assets.length == 0) {
+        this.rows = []
+        this.visibleRows = []
+        return
+      }
       this.applyFilter()
     },
     applyFilter() {

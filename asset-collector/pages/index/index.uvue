@@ -18,10 +18,11 @@
     </view>
 
     <view class="card">
-      <button class="primary" @click="go('/pages/import/import')">导入资产清单</button>
-      <button class="primary" @click="go('/pages/scan/scan')">扫码采集</button>
-      <button class="secondary" @click="go('/pages/records/records')">采集记录</button>
       <button class="secondary" @click="go('/pages/settings/settings')">设置</button>
+      <button class="primary" @click="go('/pages/import/import')">导入资产清单</button>
+      <button :class="imported ? 'primary' : 'primary disabled'" @click="goScan">扫码采集</button>
+      <button :class="imported ? 'secondary' : 'secondary disabled'" @click="goRecords">采集记录</button>
+      <text v-if="!imported" class="hint">请先导入资产清单，才能扫码采集。</text>
     </view>
 
     <view class="card">
@@ -145,6 +146,20 @@ export default {
     },
     go(url: string) {
       uni.navigateTo({ url })
+    },
+    goScan() {
+      if (!this.imported) {
+        uni.showToast({ title: '请先导入资产清单', icon: 'none' })
+        return
+      }
+      this.go('/pages/scan/scan')
+    },
+    goRecords() {
+      if (!this.imported) {
+        uni.showToast({ title: '请先导入资产清单', icon: 'none' })
+        return
+      }
+      this.go('/pages/records/records')
     },
     async collectPhotoFiles(): Promise<PhotoFile[]> {
       const state = getState()
@@ -407,12 +422,18 @@ export default {
   border-radius: 8px;
   font-size: 15px;
 }
+.primary.disabled {
+  background-color: #c8d4ea;
+}
 .secondary {
   margin-top: 10px;
   background-color: #f2f3f5;
   color: #1a1a1a;
   border-radius: 8px;
   font-size: 15px;
+}
+.secondary.disabled {
+  color: #9aa1ab;
 }
 .ghost {
   margin-top: 8px;

@@ -1,4 +1,5 @@
 import type { ImportedAsset } from './importer.uts'
+import type { PrimaryKeyMapping } from './store.uts'
 import { charCode } from './chars.uts'
 
 export const MAX_CODE_LENGTH: number = 64
@@ -187,6 +188,207 @@ function findEmbeddedAssetCode(assets: ImportedAsset[], raw: string): string {
   return best
 }
 
+/** 标签工具二维码里的主键行前缀。 */
+export const PRIMARY_KEY_PREFIX: string = 'PRIMARY_KEY:'
+
+/**
+ * 标签工具的主键规则：值必须匹配 `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` 才保留原值，
+ * 否则会生成 AK 哈希。设置页用这个函数判断是否需要提示导入主键映射。
+ */
+export function isAsciiPrimaryKeyValue(value: string): boolean {
+  if (value.length == 0 || value.length > 64) {
+    return false
+  }
+  for (let i: number = 0; i < value.length; i++) {
+    const c: number = charCode(value, i)
+    const alphaDigit: boolean =
+      (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
+    const allowedTail: boolean = i > 0 && (c == 46 || c == 95 || c == 45)
+    if (!alphaDigit && !allowedTail) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * 取二维码里的 PRIMARY_KEY 值。
+ * 标签工具对英文/数字主键直接写原值，对中文主键写生成的 AK 哈希。
+ */
+export function extractPrimaryKey(raw: string): string {
+  let start: number = 0
+  for (let i: number = 0; i <= raw.length; i++) {
+    if (i == raw.length || raw.charAt(i) == '\n') {
+      const line: string = raw.substring(start, i).trim()
+      if (line.indexOf(PRIMARY_KEY_PREFIX) == 0) {
+        return line.substring(PRIMARY_KEY_PREFIX.length).trim()
+      }
+      start = i + 1
+    }
+  }
+  return ''
+}
+
+/** 取一行「字段：值」里的值；全角、半角冒号都认。 */
+function lineValue(line: string): string {
+  let at: number = line.indexOf('：')
+  const half: number = line.indexOf(':')
+  if (at < 0 || (half >= 0 && half < at)) {
+    at = half
+  }
+  if (at <= 0) {
+    return ''
+  }
+  return line.substring(at + 1).trim()
+}
+
+function fieldValueOf(asset: ImportedAsset, field: string): string {
+  const value: string | null = asset.fields[field]
+  return value == null ? '' : value.trim()
+}
+
+/** 按指定字段值收集候选行；重复值返回全部候选，绝不自动取第一行。 */
+function collectByFieldValue(assets: ImportedAsset[], field: string, value: string): MatchResult {
+  const hits: ImportedAsset[] = []
+  for (let i: number = 0; i < assets.length; i++) {
+    const asset: ImportedAsset = assets[i]
+    if (fieldValueOf(asset, field) == value) {
+      hits.push(asset)
+    }
+  }
+  if (hits.length == 1) {
+    return { kind: 'unique', assets: hits, code: value } as MatchResult
+  }
+  if (hits.length > 1) {
+    return { kind: 'multiple', assets: hits, code: value } as MatchResult
+  }
+  return { kind: 'none', assets: [], code: value } as MatchResult
+}
+
+/**
+ * 按用户配置的二维码主键字段匹配。
+ *
+ * 1. 先比对 PRIMARY_KEY 的值：英文/数字主键在原表和二维码里就是同一个值。
+ * 2. 再比对二维码各行「字段：原值」的值：中文主键被标签工具转成 AK 哈希后，
+ *    靠这一行原值仍能定位到资产（前提是该字段出现在二维码内容里）。
+ */
+export function matchByPrimaryKey(assets: ImportedAsset[], raw: string, field: string): MatchResult {
+  if (field.length == 0) {
+    return { kind: 'none', assets: [], code: '' } as MatchResult
+  }
+  const primary: string = extractPrimaryKey(raw)
+  if (primary.length > 0) {
+    const direct: MatchResult = collectByFieldValue(assets, field, primary)
+    if (direct.kind != 'none') {
+      return direct
+    }
+  }
+  let start: number = 0
+  for (let i: number = 0; i <= raw.length; i++) {
+    if (i == raw.length || raw.charAt(i) == '\n') {
+      const line: string = raw.substring(start, i).trim()
+      if (line.indexOf(PRIMARY_KEY_PREFIX) != 0) {
+        const value: string = lineValue(line)
+        if (value.length > 0) {
+          const hit: MatchResult = collectByFieldValue(assets, field, value)
+          if (hit.kind != 'none') {
+            return hit
+          }
+        }
+      }
+      start = i + 1
+    }
+  }
+  return { kind: 'none', assets: [], code: primary } as MatchResult
+}
+
+function mappingMatches(asset: ImportedAsset, mapping: PrimaryKeyMapping): boolean {
+  if (mapping.row > 0 && asset.importRow == mapping.row) {
+    return true
+  }
+  if (mapping.cz.length > 0 && asset.code == mapping.cz) {
+    return true
+  }
+  if (mapping.zc.length > 0 && assetCodeOf(asset) == mapping.zc) {
+    return true
+  }
+  return false
+}
+
+/**
+ * 用标签工具导出的主键映射解析 AK 哈希：
+ * PRIMARY_KEY:AK... → 映射行 → 原 Excel 行号 / 财政编号 / 资产编号 → 资产。
+ */
+export function matchByPrimaryKeyMapping(
+  assets: ImportedAsset[],
+  raw: string,
+  mappings: PrimaryKeyMapping[],
+  field: string
+): MatchResult {
+  if (mappings.length == 0) {
+    return { kind: 'none', assets: [], code: '' } as MatchResult
+  }
+  const primary: string = extractPrimaryKey(raw)
+  if (primary.length == 0) {
+    return { kind: 'none', assets: [], code: '' } as MatchResult
+  }
+  let mapping: PrimaryKeyMapping | null = null
+  for (let i: number = 0; i < mappings.length; i++) {
+    // 主键映射按字段隔离；旧文件没写 field_label 的允许所有字段使用。
+    if (mappings[i].fieldLabel.length > 0 && mappings[i].fieldLabel != field) {
+      continue
+    }
+    if (mappings[i].primaryKey == primary) {
+      mapping = mappings[i]
+      break
+    }
+  }
+  if (mapping == null) {
+    return { kind: 'none', assets: [], code: primary } as MatchResult
+  }
+  const hits: ImportedAsset[] = []
+  for (let i: number = 0; i < assets.length; i++) {
+    if (mappingMatches(assets[i], mapping)) {
+      hits.push(assets[i])
+    }
+  }
+  if (hits.length == 1) {
+    return { kind: 'unique', assets: hits, code: primary } as MatchResult
+  }
+  if (hits.length > 1) {
+    return { kind: 'multiple', assets: hits, code: primary } as MatchResult
+  }
+  return { kind: 'none', assets: [], code: primary } as MatchResult
+}
+
+/**
+ * 扫码匹配的完整入口：主键字段直配 → 主键映射 → 财政编号/资产编号兜底。
+ */
+export function matchWithMappings(
+  assets: ImportedAsset[],
+  raw: string,
+  primaryFields: string[],
+  mappings: PrimaryKeyMapping[]
+): MatchResult {
+  for (let i: number = 0; i < primaryFields.length; i++) {
+    const field: string = primaryFields[i]
+    if (field.length == 0) {
+      continue
+    }
+    const byPrimary: MatchResult = matchByPrimaryKey(assets, raw, field)
+    if (byPrimary.kind != 'none') {
+      return byPrimary
+    }
+    if (mappings.length > 0) {
+      const byMapping: MatchResult = matchByPrimaryKeyMapping(assets, raw, mappings, field)
+      if (byMapping.kind != 'none') {
+        return byMapping
+      }
+    }
+  }
+  return matchByCode(assets, raw, '')
+}
+
 /**
  * 按编号查找候选行；重复编号返回全部候选，绝不自动取第一行。
  *
@@ -197,7 +399,14 @@ function findEmbeddedAssetCode(assets: ImportedAsset[], raw: string): string {
  *   4. 复合文本里包含清单中的资产编号
  * 顺序不能反：先认财政编号，避免同一串同时命中两种编号时选错。
  */
-export function matchByCode(assets: ImportedAsset[], rawCode: string): MatchResult {
+export function matchByCode(assets: ImportedAsset[], rawCode: string, primaryField: string = ''): MatchResult {
+  // 用户配置了二维码主键字段时，优先按主键匹配（兼容标签工具输出的复合二维码）。
+  if (primaryField.length > 0) {
+    const byPrimary: MatchResult = matchByPrimaryKey(assets, rawCode, primaryField)
+    if (byPrimary.kind != 'none') {
+      return byPrimary
+    }
+  }
   // 先走纯编号 Fast Path（手动输入 / 老版二维码 / 现有测试）
   const code: string = extractAssetCode(rawCode)
   if (code.length > 0) {

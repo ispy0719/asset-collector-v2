@@ -36,9 +36,10 @@ function stateWith(rows: number, photos = rows): AppState {
     assets,
     records,
     changes: [],
-    settings: { collectorId: 'A', photoQuality: 'normal', continuousScan: false },
+    settings: { collectorId: 'A', photoQuality: 'normal', continuousScan: false, primaryKeyFields: [], qrDetectedFields: [], importRules: [], importRulesAt: '' },
     archivedAt: null,
-    columns: CANONICAL_COLUMNS
+    columns: CANONICAL_COLUMNS,
+    primaryKeyMappings: []
   }
 }
 

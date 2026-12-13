@@ -1,0 +1,160 @@
+import type { ImportRule, ImportRuleAction } from './store.uts'
+
+/**
+ * 导入校验规则页的一行：一个字段 + 一种处理方式，必填/唯一是两个勾。
+ * 存储里的 ImportRule 只记单个检查项，所以「财政编号 必填+唯一」在存储里是两条、
+ * 在界面上是一行，两个页面共用这里的拆行/合行逻辑。
+ */
+export type ImportRuleRow = {
+  id: number
+  column: string
+  required: boolean
+  unique: boolean
+  action: ImportRuleAction
+}
+
+/** rule-edit 页传回的草稿；id == 0 表示新增。 */
+export type ImportRuleDraft = {
+  id: number
+  column: string
+  required: boolean
+  unique: boolean
+  action: ImportRuleAction
+}
+
+export type ImportRuleRowUpdate = {
+  rows: ImportRuleRow[]
+  nextId: number
+}
+
+/**
+ * 把存储里的规则拆成界面行：同字段 + 同处理方式合成一行，
+ * 必填与唯一分别落到 required / unique 两个勾上，顺序沿用存储顺序。
+ * 没有任何规则时沿用原有默认：优先「财政编号」，否则取第一列。
+ */
+export function groupImportRules(rules: ImportRule[], columns: string[]): ImportRuleRow[] {
+  const rows: ImportRuleRow[] = []
+  for (let i: number = 0; i < rules.length; i++) {
+    const rule: ImportRule = rules[i]
+    let index: number = -1
+    for (let g: number = 0; g < rows.length; g++) {
+      if (rows[g].column == rule.column && rows[g].action == rule.action) {
+        index = g
+        break
+      }
+    }
+    if (index < 0) {
+      rows.push({
+        id: rows.length + 1,
+        column: rule.column,
+        required: rule.type == 'required',
+        unique: rule.type == 'unique',
+        action: rule.action
+      } as ImportRuleRow)
+    } else if (rule.type == 'required') {
+      rows[index].required = true
+    } else {
+      rows[index].unique = true
+    }
+  }
+  if (rows.length == 0 && columns.length > 0) {
+    const column: string = columns.indexOf('财政编号') >= 0 ? '财政编号' : columns[0]
+    rows.push({
+      id: 1,
+      column,
+      required: true,
+      unique: false,
+      action: 'block'
+    } as ImportRuleRow)
+  }
+  return rows
+}
+
+/** 下一行的 id：取当前最大值 +1，删掉中间行后再新增也不会撞号。 */
+export function nextRuleRowId(rows: ImportRuleRow[]): number {
+  let max: number = 0
+  for (let i: number = 0; i < rows.length; i++) {
+    if (rows[i].id > max) {
+      max = rows[i].id
+    }
+  }
+  return max + 1
+}
+
+/** 新增（draft.id == 0）追加到末尾，否则就地替换同 id 的行；返回新数组与新 nextId。 */
+export function applyRuleDraft(
+  rows: ImportRuleRow[],
+  nextId: number,
+  draft: ImportRuleDraft
+): ImportRuleRowUpdate {
+  const next: ImportRuleRow[] = []
+  if (draft.id == 0) {
+    for (let i: number = 0; i < rows.length; i++) {
+      next.push(rows[i])
+    }
+    next.push({
+      id: nextId,
+      column: draft.column,
+      required: draft.required,
+      unique: draft.unique,
+      action: draft.action
+    } as ImportRuleRow)
+    return { rows: next, nextId: nextId + 1 } as ImportRuleRowUpdate
+  }
+  for (let i: number = 0; i < rows.length; i++) {
+    const row: ImportRuleRow = rows[i]
+    if (row.id == draft.id) {
+      next.push({
+        id: row.id,
+        column: draft.column,
+        required: draft.required,
+        unique: draft.unique,
+        action: draft.action
+      } as ImportRuleRow)
+    } else {
+      next.push(row)
+    }
+  }
+  return { rows: next, nextId } as ImportRuleRowUpdate
+}
+
+/** 删掉一行；id 不存在时原样返回内容（新数组，调用方仍可整体替换触发刷新）。 */
+export function removeImportRuleRow(rows: ImportRuleRow[], id: number): ImportRuleRow[] {
+  const next: ImportRuleRow[] = []
+  for (let i: number = 0; i < rows.length; i++) {
+    if (rows[i].id != id) {
+      next.push(rows[i])
+    }
+  }
+  return next
+}
+
+/**
+ * 拆回存储用的 ImportRule[]：跳过空字段行，按「字段 + 检查项」去重并保留首次出现的顺序，
+ * 同一行先输出必填、再输出唯一（与保存时写入 settings 的顺序一致）。
+ */
+export function flattenImportRuleRows(rows: ImportRuleRow[]): ImportRule[] {
+  const rules: ImportRule[] = []
+  const keys: string[] = []
+  for (let i: number = 0; i < rows.length; i++) {
+    const row: ImportRuleRow = rows[i]
+    if (row.column.length == 0) {
+      continue
+    }
+    if (row.required) {
+      const key: string = row.column + '|required'
+      if (keys.indexOf(key) < 0) {
+        keys.push(key)
+        rules.push({ column: row.column, type: 'required', action: row.action } as ImportRule)
+      }
+    }
+    if (row.unique) {
+      const key: string = row.column + '|unique'
+      if (keys.indexOf(key) < 0) {
+        keys.push(key)
+        rules.push({ column: row.column, type: 'unique', action: row.action } as ImportRule)
+      }
+    }
+  }
+  return rules
+}

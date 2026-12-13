@@ -1,0 +1,92 @@
+import type { ImportedAsset } from './importer.uts'
+
+export type QrFieldLine = {
+  label: string
+  value: string
+}
+
+function colonAt(line: string): number {
+  let at: number = line.indexOf('：')
+  const half: number = line.indexOf(':')
+  if (at < 0 || (half >= 0 && half < at)) {
+    at = half
+  }
+  return at
+}
+
+/** 解析二维码里的「字段：值」行；PRIMARY_KEY 也会作为一行返回，由调用方决定是否使用。 */
+export function parseQrFieldLines(raw: string): QrFieldLine[] {
+  const lines: QrFieldLine[] = []
+  let start: number = 0
+  for (let i: number = 0; i <= raw.length; i++) {
+    if (i == raw.length || raw.charAt(i) == '\n') {
+      const line: string = raw.substring(start, i).trim()
+      if (line.length > 0) {
+        const at: number = colonAt(line)
+        if (at > 0) {
+          const label: string = line.substring(0, at).trim()
+          const value: string = line.substring(at + 1).trim()
+          if (label.length > 0 && value.length > 0) {
+            lines.push({ label, value } as QrFieldLine)
+          }
+        }
+      }
+      start = i + 1
+    }
+  }
+  return lines
+}
+
+/**
+ * 把二维码字段匹配到导入表列：
+ * 1. 先按字段名精确匹配
+ * 2. 名字对不上时，用样例值反查唯一包含该值的列
+ * 3. 同名/同值多列命中时不猜，直接跳过
+ * 4. PRIMARY_KEY、医院、固定资产这类不对应表格列的行自然跳过
+ */
+export function matchQrFieldsToColumns(
+  lines: QrFieldLine[],
+  columns: string[],
+  assets: ImportedAsset[]
+): string[] {
+  const matched: string[] = []
+  for (let i: number = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (line.label == 'PRIMARY_KEY') {
+      continue
+    }
+    let column: string = ''
+    for (let c: number = 0; c < columns.length; c++) {
+      if (columns[c] == line.label) {
+        column = columns[c]
+        break
+      }
+    }
+    if (column.length == 0) {
+      for (let c: number = 0; c < columns.length; c++) {
+        const name: string = columns[c]
+        let hit: boolean = false
+        for (let r: number = 0; r < assets.length; r++) {
+          const value: string | null = assets[r].fields[name]
+          if (value != null && value.trim() == line.value) {
+            hit = true
+            break
+          }
+        }
+        if (hit) {
+          if (column.length == 0) {
+            column = name
+          } else {
+            // 同值命中多列，无法判断二维码这个标签对应哪一列，放弃。
+            column = ''
+            break
+          }
+        }
+      }
+    }
+    if (column.length > 0 && matched.indexOf(column) < 0) {
+      matched.push(column)
+    }
+  }
+  return matched
+}

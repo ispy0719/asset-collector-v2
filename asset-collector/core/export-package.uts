@@ -168,7 +168,8 @@ function assemble(
     changes,
     settings: state.settings,
     archivedAt: state.archivedAt,
-    columns: state.columns
+    columns: state.columns,
+    primaryKeyMappings: state.primaryKeyMappings
   }
 
   const entries: ZipEntry[] = []

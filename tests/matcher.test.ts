@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { extractAssetCode, matchByCode } from '../asset-collector/core/matcher.uts'
+import {
+  extractAssetCode,
+  extractPrimaryKey,
+  isAsciiPrimaryKeyValue,
+  matchByCode,
+  matchWithMappings
+} from '../asset-collector/core/matcher.uts'
 import type { ImportedAsset } from '../asset-collector/core/importer.uts'
+import type { PrimaryKeyMapping } from '../asset-collector/core/store.uts'
 
 function asset(importRow: number, code: string, assetCode: string): ImportedAsset {
   return { importRow, code, fields: { 财政编号: code, 资产编号: assetCode } }
@@ -158,5 +165,143 @@ describe('matchByCode 复合二维码', () => {
     const result = matchByCode(realAssetsLabel, raw)
     expect(result.kind).toBe('unique')
     expect(result.code).toBe('TY2020000007')
+  })
+})
+
+describe('primary key matching', () => {
+  const rows: ImportedAsset[] = [
+    {
+      importRow: 2,
+      code: '3101010001',
+      fields: {
+        财政编号: '3101010001',
+        资产编号: 'ZC-001',
+        卡片编号: 'CARD-0001',
+        归属: '内科'
+      }
+    },
+    {
+      importRow: 3,
+      code: '3101010009',
+      fields: {
+        财政编号: '3101010009',
+        资产编号: 'ZC-003',
+        卡片编号: 'CARD-0002',
+        归属: '外科'
+      }
+    }
+  ]
+
+  it('extracts PRIMARY_KEY from the label qr payload', () => {
+    const raw = '医院：测试\nPRIMARY_KEY:CARD-0001\n卡片编号：CARD-0001'
+    expect(extractPrimaryKey(raw)).toBe('CARD-0001')
+  })
+
+  it('matches an ascii primary key field configured by the user', () => {
+    const raw = 'PRIMARY_KEY:CARD-0002\n医院：测试\n卡片编号：CARD-0002\n财政编号：3101010009'
+    const result = matchByCode(rows, raw, '卡片编号')
+    expect(result.kind).toBe('unique')
+    expect(result.assets[0].importRow).toBe(3)
+  })
+
+  it('falls back to the original value line for a generated chinese key', () => {
+    const raw = 'PRIMARY_KEY:AK1234567890\n医院：测试\n归属：内科'
+    const result = matchByCode(rows, raw, '归属')
+    expect(result.kind).toBe('unique')
+    expect(result.assets[0].importRow).toBe(2)
+  })
+
+  it('returns all candidates when the primary key is duplicated', () => {
+    const dup: ImportedAsset[] = [
+      { importRow: 2, code: '1', fields: { 财政编号: '1', 卡片编号: 'SAME' } },
+      { importRow: 3, code: '2', fields: { 财政编号: '2', 卡片编号: 'SAME' } }
+    ]
+    const result = matchByCode(dup, 'PRIMARY_KEY:SAME', '卡片编号')
+    expect(result.kind).toBe('multiple')
+    expect(result.assets.map(a => a.importRow)).toEqual([2, 3])
+  })
+
+  it('keeps the fiscal-code fallback when no primary field is configured', () => {
+    const raw = 'PRIMARY_KEY:CARD-0002\n财政编号：3101010009'
+    const result = matchByCode(rows, raw)
+    expect(result.kind).toBe('unique')
+    expect(result.assets[0].importRow).toBe(3)
+  })
+
+  it('falls back to fiscal code when the configured primary key misses', () => {
+    const raw = 'PRIMARY_KEY:UNKNOWN\n财政编号：3101010001'
+    const result = matchByCode(rows, raw, '卡片编号')
+    expect(result.kind).toBe('unique')
+    expect(result.assets[0].importRow).toBe(2)
+  })
+})
+
+describe('isAsciiPrimaryKeyValue', () => {
+  it('accepts values the label tool keeps as-is', () => {
+    expect(isAsciiPrimaryKeyValue('CARD-0001')).toBe(true)
+    expect(isAsciiPrimaryKeyValue('ABC.123_4-5')).toBe(true)
+    expect(isAsciiPrimaryKeyValue('A')).toBe(true)
+    expect(isAsciiPrimaryKeyValue('3101010001')).toBe(true)
+  })
+
+  it('rejects values the label tool would hash into AK', () => {
+    expect(isAsciiPrimaryKeyValue('')).toBe(false)
+    expect(isAsciiPrimaryKeyValue('内科')).toBe(false)
+    expect(isAsciiPrimaryKeyValue('-ABC')).toBe(false)
+    expect(isAsciiPrimaryKeyValue('A B')).toBe(false)
+    expect(isAsciiPrimaryKeyValue('A'.repeat(65))).toBe(false)
+  })
+})
+
+describe('primary key mapping', () => {
+  const mapped: ImportedAsset[] = [
+    {
+      importRow: 2,
+      code: '3101010001',
+      fields: { 财政编号: '3101010001', 资产编号: 'ZC-001', 归属: '内科' }
+    },
+    {
+      importRow: 3,
+      code: '3101010009',
+      fields: { 财政编号: '3101010009', 资产编号: 'ZC-003', 归属: '外科' }
+    }
+  ]
+  const mappings: PrimaryKeyMapping[] = [
+    {
+      primaryKey: 'AKASDF12345',
+      fieldLabel: '归属',
+      original: '内科',
+      row: 2,
+      cz: '3101010001',
+      zc: 'ZC-001'
+    }
+  ]
+
+  it('resolves an AK hash through the mapping by excel row', () => {
+    const raw = 'PRIMARY_KEY:AKASDF12345\n医院：测试'
+    const result = matchWithMappings(mapped, raw, ['归属'], mappings)
+    expect(result.kind).toBe('unique')
+    expect(result.assets[0].importRow).toBe(2)
+  })
+
+  it('resolves through the mapping when the original value is not in the qr', () => {
+    const raw = 'PRIMARY_KEY:AKASDF12345\n财政编号：3101010001'
+    const result = matchWithMappings(mapped, raw, ['归属'], mappings)
+    expect(result.kind).toBe('unique')
+    expect(result.assets[0].importRow).toBe(2)
+  })
+
+  it('falls back to fiscal code when the mapping has no match', () => {
+    const raw = 'PRIMARY_KEY:AKUNKNOWN\n财政编号：3101010009'
+    const result = matchWithMappings(mapped, raw, ['归属'], mappings)
+    expect(result.kind).toBe('unique')
+    expect(result.assets[0].importRow).toBe(3)
+  })
+
+  it('keeps the direct primary key match ahead of the mapping', () => {
+    const raw = 'PRIMARY_KEY:外科\n归属：外科'
+    const result = matchWithMappings(mapped, raw, ['归属'], mappings)
+    expect(result.kind).toBe('unique')
+    expect(result.assets[0].importRow).toBe(3)
   })
 })

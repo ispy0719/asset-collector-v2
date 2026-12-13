@@ -32,6 +32,49 @@
     </view>
 
     <view class="card">
+      <text class="section">二维码主键</text>
+      <text v-if="assetCount == 0" class="hint">请先导入资产清单，再配置二维码主键。</text>
+      <view v-else>
+        <text class="hint">按顺序逐个尝试：当前字段为空或重复时，自动看下一个字段。字段必须出现在二维码内容里。</text>
+        <view v-if="qrDetectedFields.length == 0" class="meta">请先扫码检测二维码字段，只有二维码里实际出现的字段才能作为主键。</view>
+        <view v-else class="meta">二维码字段：{{ qrDetectedFieldText }}</view>
+        <button class="mapping-btn" @click="scanQrFields">{{ qrDetectedFields.length == 0 ? '扫码检测二维码字段' : '重新检测二维码字段' }}</button>
+        <text v-if="qrDetectMessage.length > 0" class="warn">{{ qrDetectMessage }}</text>
+
+        <view v-if="qrDetectedFields.length > 0">
+          <view v-if="primaryKeyFields.length == 0" class="meta">未配置主键，扫码按旧规则匹配，不保证唯一。</view>
+          <view v-for="f in primaryKeyFields" :key="f" class="key-row">
+            <text class="key-name">{{ f }}</text>
+            <button class="mini" @click="moveKey(f, -1)">↑</button>
+            <button class="mini" @click="moveKey(f, 1)">↓</button>
+            <button class="mini danger" @click="removeKey(f)">删除</button>
+          </view>
+          <text v-if="planSummary.length > 0" class="meta">{{ planSummary }}</text>
+
+          <button class="mapping-btn" @click="toggleFieldPicker">{{ showFieldPicker ? '收起' : '添加字段' }}</button>
+
+          <text v-if="needsPrimaryMapping" class="warn">本 APP 只能看到 AK 哈希，无法反推原值。需要导入标签工具导出的「资产二维码主键映射.csv」后才能识别这类中文主键。</text>
+          <view v-if="primaryKeyFields.length > 0" class="mapping-box">
+            <button class="mapping-btn" :disabled="mappingBusy" @click="pickMappingFile">导入主键映射 CSV</button>
+            <text v-if="mappingCount > 0" class="mapping-ok">已导入 {{ mappingCount }} 条映射</text>
+            <text v-if="mappingMessage.length > 0" class="mapping-msg">{{ mappingMessage }}</text>
+          </view>
+          <view v-if="showFieldPicker" class="picker-list">
+            <view
+              v-for="f in availableFields"
+              :key="f"
+              class="picker-item"
+              @click="addKey(f)"
+            >
+              <text class="picker-text">{{ f }}</text>
+            </view>
+            <text v-if="availableFields.length == 0" class="meta picker-empty">没有可添加的字段</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
       <text class="section">关于</text>
       <text class="meta">版本 {{ version }}</text>
       <text class="meta">数据全部保存在本机 App 沙箱，不联网、不上传。</text>
@@ -45,7 +88,17 @@ import { APP_VERSION } from '../../core/version.uts'
 import { getState, setState } from '../../core/session.uts'
 import { collectorIdError, setCollectorId } from '../../core/store.uts'
 import type { AppState, PhotoQuality } from '../../core/store.uts'
+import { isAsciiPrimaryKeyValue } from '../../core/matcher.uts'
+import { matchQrFieldsToColumns, parseQrFieldLines } from '../../core/qr-fields.uts'
+import type { QrFieldLine } from '../../core/qr-fields.uts'
+import { buildPrimaryKeyPlan } from '../../core/primary-key-plan.uts'
+import type { PrimaryKeyPlan } from '../../core/primary-key-plan.uts'
+import { parsePrimaryKeyMappings } from '../../core/primary-key-map.uts'
+import type { PrimaryKeyMapResult } from '../../core/primary-key-map.uts'
 import { toHalfWidthAscii } from '../../core/text.uts'
+import { utf8Decode } from '../../core/zip-store.uts'
+import { pickWithSaf } from '../../platform/android-saf.uts'
+import { createFileGateway } from '../../platform/uni-adapters.uts'
 import { loadState, saveState } from '../../platform/persist.uts'
 import { dlog } from '../../platform/dlog.uts'
 
@@ -55,12 +108,28 @@ export default {
       collectorId: '',
       quality: 'normal' as PhotoQuality,
       continuousScan: false,
+      assetCount: 0,
+      primaryKeyFields: [] as string[],
+      qrDetectedFields: [] as string[],
+      qrDetectedFieldText: '',
+      qrDetectMessage: '',
+      availableFields: [] as string[],
+      planSummary: '',
+      needsPrimaryMapping: false,
+      mappingCount: 0,
+      mappingBusy: false,
+      mappingMessage: '',
+      fieldOptions: [] as string[],
+      showFieldPicker: false,
       errorText: '',
       version: APP_VERSION
     }
   },
   onLoad() {
     this.reload()
+  },
+  onShow() {
+    this.consumeDetectedQr()
   },
   methods: {
     /**
@@ -97,6 +166,13 @@ export default {
       this.collectorId = state.settings.collectorId
       this.quality = state.settings.photoQuality
       this.continuousScan = state.settings.continuousScan
+      this.assetCount = state.assets.length
+      this.fieldOptions = state.columns
+      this.primaryKeyFields = state.settings.primaryKeyFields.slice()
+      this.qrDetectedFields = state.settings.qrDetectedFields.slice()
+      this.mappingCount = state.primaryKeyMappings.length
+      this.needsPrimaryMapping = this.computeNeedsMapping(state, this.primaryKeyFields)
+      this.refreshDerived(state)
     },
     async saveCollectorId() {
       const error: string | null = collectorIdError(this.collectorId)
@@ -127,10 +203,15 @@ export default {
         settings: {
           collectorId: state.settings.collectorId,
           photoQuality: value,
-          continuousScan: state.settings.continuousScan
+          continuousScan: state.settings.continuousScan,
+          primaryKeyFields: state.settings.primaryKeyFields,
+          qrDetectedFields: state.settings.qrDetectedFields,
+          importRules: state.settings.importRules,
+          importRulesAt: state.settings.importRulesAt
         },
         archivedAt: state.archivedAt,
-        columns: state.columns
+        columns: state.columns,
+        primaryKeyMappings: state.primaryKeyMappings
       }
       this.quality = value
       setState(next)
@@ -147,14 +228,275 @@ export default {
         settings: {
           collectorId: state.settings.collectorId,
           photoQuality: state.settings.photoQuality,
-          continuousScan: value
+          continuousScan: value,
+          primaryKeyFields: state.settings.primaryKeyFields,
+          qrDetectedFields: state.settings.qrDetectedFields,
+          importRules: state.settings.importRules,
+          importRulesAt: state.settings.importRulesAt
         },
         archivedAt: state.archivedAt,
-        columns: state.columns
+        columns: state.columns,
+        primaryKeyMappings: state.primaryKeyMappings
       }
       this.continuousScan = value
       setState(next)
       await saveState(next)
+    },
+    computeNeedsMapping(state: AppState, fields: string[]): boolean {
+      if (fields.length == 0 || state.assets.length == 0) {
+        return false
+      }
+      for (let f: number = 0; f < fields.length; f++) {
+        const field: string = fields[f]
+        for (let i: number = 0; i < state.assets.length; i++) {
+          const value: string | null = state.assets[i].fields[field]
+          if (value == null) {
+            continue
+          }
+          const trimmed: string = value.trim()
+          if (trimmed.length > 0 && !isAsciiPrimaryKeyValue(trimmed)) {
+            return true
+          }
+        }
+      }
+      return false
+    },
+    refreshDerived(state: AppState) {
+      const available: string[] = []
+      let detectedText: string = ''
+      for (let i: number = 0; i < this.qrDetectedFields.length; i++) {
+        const name: string = this.qrDetectedFields[i]
+        detectedText += (detectedText.length > 0 ? '、' : '') + name
+        if (this.primaryKeyFields.indexOf(name) < 0) {
+          available.push(name)
+        }
+      }
+      this.qrDetectedFieldText = detectedText
+      this.availableFields = available
+      if (this.primaryKeyFields.length == 0 || state.assets.length == 0) {
+        this.planSummary = ''
+        return
+      }
+      const plan: PrimaryKeyPlan = buildPrimaryKeyPlan(state.assets, this.primaryKeyFields)
+      let parts: string = ''
+      for (let i: number = 0; i < plan.coveredCounts.length; i++) {
+        if (plan.coveredCounts[i] > 0) {
+          parts += (parts.length > 0 ? ' · ' : '') +
+            this.primaryKeyFields[i] + ' ' + plan.coveredCounts[i].toString() + ' 行'
+        }
+      }
+      if (plan.excludedRows.length > 0) {
+        parts += (parts.length > 0 ? ' · ' : '') +
+          '无法盘点 ' + plan.excludedRows.length.toString() + ' 行'
+      }
+      this.planSummary = '覆盖情况：' + parts
+    },
+    scanQrFields() {
+      uni.navigateTo({ url: '/pages/scan/scan?detect=1' })
+    },
+    consumeDetectedQr() {
+      let raw: string = ''
+      try {
+        const value = uni.getStorageSync('qr_detect_text')
+        if (value != null) {
+          raw = value.toString()
+        }
+      } catch (error) {
+        raw = ''
+      }
+      if (raw.length == 0) {
+        return
+      }
+      uni.removeStorageSync('qr_detect_text')
+      this.applyDetectedQr(raw)
+    },
+    async applyDetectedQr(raw: string) {
+      const state: AppState = getState()
+      const lines: QrFieldLine[] = parseQrFieldLines(raw)
+      const detected: string[] = matchQrFieldsToColumns(lines, state.columns, state.assets)
+      if (detected.length == 0) {
+        this.qrDetectMessage = '二维码里没有能对上导入表的字段，请确认扫描的是资产标签。'
+        return
+      }
+      this.qrDetectMessage = ''
+      this.qrDetectedFields = detected
+      const kept: string[] = []
+      for (let i: number = 0; i < this.primaryKeyFields.length; i++) {
+        if (detected.indexOf(this.primaryKeyFields[i]) >= 0) {
+          kept.push(this.primaryKeyFields[i])
+        }
+      }
+      this.primaryKeyFields = kept
+      const next: AppState = {
+        schemaVersion: state.schemaVersion,
+        assets: state.assets,
+        records: state.records,
+        changes: state.changes,
+        settings: {
+          collectorId: state.settings.collectorId,
+          photoQuality: state.settings.photoQuality,
+          continuousScan: state.settings.continuousScan,
+          primaryKeyFields: kept,
+          qrDetectedFields: detected,
+          importRules: state.settings.importRules,
+          importRulesAt: state.settings.importRulesAt
+        },
+        archivedAt: state.archivedAt,
+        columns: state.columns,
+        primaryKeyMappings: state.primaryKeyMappings
+      }
+      setState(next)
+      await saveState(next)
+      this.needsPrimaryMapping = this.computeNeedsMapping(next, this.primaryKeyFields)
+      this.refreshDerived(next)
+    },
+    toggleFieldPicker() {
+      this.showFieldPicker = !this.showFieldPicker
+    },
+    pickMappingFile() {
+      this.mappingMessage = ''
+      // #ifdef APP-ANDROID
+      pickWithSaf((path: string, name: string, error: string) => {
+        if (error == 'CANCEL') {
+          return
+        }
+        if (error.length > 0) {
+          this.mappingMessage = error
+          return
+        }
+        this.importMappingFile(path, name)
+      })
+      // #endif
+      // #ifndef APP-ANDROID
+      uni.chooseFile({
+        count: 1,
+        type: 'all',
+        extension: ['.csv'],
+        success: (res) => {
+          let path: string = ''
+          if (res.tempFilePaths != null && res.tempFilePaths.length > 0) {
+            path = res.tempFilePaths[0]
+          } else if (res.tempFiles != null && res.tempFiles.length > 0) {
+            path = res.tempFiles[0].path
+          }
+          if (path.length == 0) {
+            this.mappingMessage = '没有拿到文件路径'
+            return
+          }
+          let name: string = '主键映射.csv'
+          if (res.tempFiles != null && res.tempFiles.length > 0 && res.tempFiles[0].name != null) {
+            name = res.tempFiles[0].name
+          }
+          this.importMappingFile(path, name)
+        },
+        fail: (err) => {
+          const msg: string = err.errMsg == null ? '' : err.errMsg
+          if (msg.indexOf('cancel') < 0) {
+            this.mappingMessage = '选择文件失败：' + msg
+          }
+        }
+      })
+      // #endif
+    },
+    async importMappingFile(path: string, name: string) {
+      this.mappingBusy = true
+      this.mappingMessage = '正在导入…'
+      try {
+        const bytes: Uint8Array = await createFileGateway().read(path)
+        const text: string = utf8Decode(bytes)
+        const result: PrimaryKeyMapResult = parsePrimaryKeyMappings(text)
+        if (result.error.length > 0) {
+          this.mappingMessage = result.error
+          return
+        }
+        const state: AppState = getState()
+        const next: AppState = {
+          schemaVersion: state.schemaVersion,
+          assets: state.assets,
+          records: state.records,
+          changes: state.changes,
+          settings: state.settings,
+          archivedAt: state.archivedAt,
+          columns: state.columns,
+          primaryKeyMappings: result.mappings
+        }
+        setState(next)
+        await saveState(next)
+        this.mappingCount = result.mappings.length
+        this.mappingMessage = '已导入 ' + result.mappings.length.toString() + ' 条主键映射：' + name
+        uni.showToast({ title: '主键映射已导入', icon: 'success' })
+      } catch (error) {
+        this.mappingMessage = '导入失败：' + error.toString()
+      } finally {
+        this.mappingBusy = false
+      }
+    },
+    async addKey(field: string) {
+      if (field.length == 0 || this.primaryKeyFields.indexOf(field) >= 0) {
+        return
+      }
+      const nextFields: string[] = []
+      for (let i: number = 0; i < this.primaryKeyFields.length; i++) {
+        nextFields.push(this.primaryKeyFields[i])
+      }
+      nextFields.push(field)
+      this.primaryKeyFields = nextFields
+      this.showFieldPicker = false
+      await this.persistKeys()
+    },
+    async removeKey(field: string) {
+      const nextFields: string[] = []
+      for (let i: number = 0; i < this.primaryKeyFields.length; i++) {
+        if (this.primaryKeyFields[i] != field) {
+          nextFields.push(this.primaryKeyFields[i])
+        }
+      }
+      this.primaryKeyFields = nextFields
+      await this.persistKeys()
+    },
+    async moveKey(field: string, delta: number) {
+      const index: number = this.primaryKeyFields.indexOf(field)
+      const target: number = index + delta
+      if (index < 0 || target < 0 || target >= this.primaryKeyFields.length) {
+        return
+      }
+      const nextFields: string[] = []
+      for (let i: number = 0; i < this.primaryKeyFields.length; i++) {
+        if (i == index) {
+          nextFields.push(this.primaryKeyFields[target])
+        } else if (i == target) {
+          nextFields.push(this.primaryKeyFields[index])
+        } else {
+          nextFields.push(this.primaryKeyFields[i])
+        }
+      }
+      this.primaryKeyFields = nextFields
+      await this.persistKeys()
+    },
+    async persistKeys() {
+      const state: AppState = getState()
+      const next: AppState = {
+        schemaVersion: state.schemaVersion,
+        assets: state.assets,
+        records: state.records,
+        changes: state.changes,
+        settings: {
+          collectorId: state.settings.collectorId,
+          photoQuality: state.settings.photoQuality,
+          continuousScan: state.settings.continuousScan,
+          primaryKeyFields: this.primaryKeyFields.slice(),
+          qrDetectedFields: state.settings.qrDetectedFields,
+          importRules: state.settings.importRules,
+          importRulesAt: state.settings.importRulesAt
+        },
+        archivedAt: state.archivedAt,
+        columns: state.columns,
+        primaryKeyMappings: state.primaryKeyMappings
+      }
+      setState(next)
+      await saveState(next)
+      this.needsPrimaryMapping = this.computeNeedsMapping(next, this.primaryKeyFields)
+      this.refreshDerived(next)
     }
   }
 }
@@ -236,5 +578,96 @@ export default {
   color: #ffffff;
   border-radius: 8px;
   font-size: 15px;
+}
+.ghost {
+  margin-top: 0;
+  margin-left: 12px;
+  background-color: #ffffff;
+  color: #1a6dff;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #1a6dff;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.picker-list {
+  margin-top: 10px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #e3e6eb;
+  border-radius: 8px;
+}
+.picker-item {
+  padding: 10px 12px;
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+  border-bottom-color: #f0f1f3;
+}
+.picker-item.active {
+  background-color: #e8f0ff;
+}
+.picker-text {
+  font-size: 14px;
+  color: #1a1a1a;
+}
+.warn {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #b26a00;
+  line-height: 18px;
+}
+.mapping-box {
+  margin-top: 10px;
+}
+.mapping-btn {
+  margin-top: 10px;
+  background-color: #ffffff;
+  color: #1a6dff;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #1a6dff;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.mapping-ok {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #1f9d55;
+}
+.mapping-msg {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #5c6370;
+}
+.key-row {
+  flex-direction: row;
+  align-items: center;
+  margin-top: 8px;
+  padding: 8px 10px;
+  background-color: #f7f8fa;
+  border-radius: 8px;
+}
+.key-name {
+  flex: 1;
+  font-size: 14px;
+  color: #1a1a1a;
+}
+.mini {
+  margin-left: 6px;
+  padding: 0 8px;
+  font-size: 12px;
+  background-color: #ffffff;
+  color: #1a6dff;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #1a6dff;
+  border-radius: 6px;
+}
+.mini.danger {
+  color: #d9363e;
+  border-color: #d9363e;
+}
+.picker-empty {
+  padding: 12px;
 }
 </style>

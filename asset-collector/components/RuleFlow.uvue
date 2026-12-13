@@ -1,0 +1,315 @@
+<template>
+  <view class="flow-card">
+    <view class="flow-head">
+      <text class="flow-title">校验流程图</text>
+      <text class="flow-sub">跟着高亮看一遍，8 秒一轮</text>
+    </view>
+    <view class="legend">
+      <text class="dot blue"></text><text class="legend-text">主流程</text>
+      <text class="dot red"></text><text class="legend-text">阻止</text>
+      <text class="dot green"></text><text class="legend-text">提示 / 允许</text>
+    </view>
+
+    <view class="flow">
+      <view :class="nodeClass(1)">
+        <text class="no">1</text>
+        <view><text class="node-title">读表格</text><text class="node-sub">打开文件，一行一行读进来</text></view>
+      </view>
+      <view class="arrow"></view>
+      <view :class="nodeClass(2)">
+        <text class="no">2</text>
+        <view><text class="node-title">找空值</text><text class="node-sub">勾了「必填」才查</text></view>
+      </view>
+      <view class="arrow"></view>
+      <view :class="nodeClass(3)">
+        <text class="no">3</text>
+        <view><text class="node-title">找重复</text><text class="node-sub">勾了「唯一」才查</text></view>
+      </view>
+      <view class="arrow"></view>
+      <view :class="nodeClass(4) + ' decision'">
+        <text class="no">4</text>
+        <view><text class="node-title">有问题吗？</text><text class="node-sub">空值或重复</text></view>
+      </view>
+
+      <view class="branch">
+        <view class="branch-col">
+          <text class="branch-label red">有问题</text>
+          <view :class="nodeClass(5)">
+            <text class="no">5</text>
+            <view><text class="node-title">记下问题行</text><text class="node-sub">哪行、哪列、什么问题</text></view>
+          </view>
+          <view class="arrow"></view>
+          <view :class="nodeClass(6) + ' decision'">
+            <text class="no">6</text>
+            <view><text class="node-title">阻止还是提示？</text><text class="node-sub">看规则怎么设</text></view>
+          </view>
+        </view>
+        <view class="branch-col">
+          <text class="branch-label green">没问题</text>
+          <view :class="nodeClass(8) + ' allow'">
+            <view><text class="node-title">可以导入</text><text class="node-sub">没发现问题</text></view>
+          </view>
+        </view>
+      </view>
+
+      <view class="outcomes">
+        <view :class="nodeClass(7) + ' outcome red'">
+          <text class="outcome-title">选「阻止」</text>
+          <text class="outcome-sub">这次不许导入</text>
+        </view>
+        <view :class="nodeClass(7) + ' outcome green'">
+          <text class="outcome-title">选「提示」</text>
+          <text class="outcome-sub">仍然可以导入</text>
+        </view>
+      </view>
+
+      <view class="controls">
+        <button class="ctrl primary" @click="replay">重播</button>
+        <button class="ctrl" @click="toggle">{{ playing ? '暂停' : '继续' }}</button>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="uts">
+import { onMounted, onUnmounted, ref } from 'vue'
+
+const step = ref(1)
+const playing = ref(true)
+let timer: number = 0
+
+function stopTimer() {
+  if (timer != 0) {
+    clearInterval(timer)
+    timer = 0
+  }
+}
+
+function startTimer() {
+  stopTimer()
+  timer = setInterval(() => {
+    step.value = step.value >= 8 ? 1 : step.value + 1
+  }, 1000)
+}
+
+function nodeClass(n: number): string {
+  return step.value == n ? 'node active' : 'node'
+}
+
+function replay() {
+  step.value = 1
+  playing.value = true
+  startTimer()
+}
+
+function toggle() {
+  playing.value = !playing.value
+  if (playing.value) {
+    startTimer()
+  } else {
+    stopTimer()
+  }
+}
+
+onMounted(() => startTimer())
+onUnmounted(() => stopTimer())
+</script>
+
+<style>
+.flow-card {
+  margin-top: 12px;
+  padding: 12px;
+  background-color: #f7faff;
+  border-radius: 12px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #dbe6f7;
+}
+.flow-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.flow-title {
+  font-size: 14px;
+  font-weight: bold;
+  color: #15233b;
+}
+.flow-sub {
+  font-size: 10px;
+  color: #7a8798;
+}
+.legend {
+  flex-direction: row;
+  align-items: center;
+  margin-top: 8px;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  margin-right: 4px;
+}
+.dot.blue { background-color: #2f6bff; }
+.dot.red { background-color: #d9363e; margin-left: 10px; }
+.dot.green { background-color: #1f9d55; margin-left: 10px; }
+.legend-text {
+  font-size: 10px;
+  color: #5a6779;
+}
+.flow {
+  margin-top: 10px;
+}
+.node {
+  flex-direction: row;
+  align-items: flex-start;
+  padding: 10px;
+  background-color: #ffffff;
+  border-radius: 10px;
+  border-width: 1.5px;
+  border-style: solid;
+  border-color: #d5e0ee;
+}
+.node.active {
+  border-color: #2f6bff;
+  background-color: #eef4ff;
+}
+.node.decision {
+  border-color: #e2b45b;
+  background-color: #fffaf0;
+}
+.node.decision.active {
+  border-color: #c98a1a;
+  background-color: #fff3da;
+}
+.no {
+  width: 20px;
+  height: 20px;
+  line-height: 20px;
+  text-align: center;
+  border-radius: 10px;
+  background-color: #2f6bff;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: bold;
+  margin-right: 8px;
+}
+.node-title {
+  font-size: 13px;
+  font-weight: bold;
+  color: #17243a;
+}
+.node-sub {
+  margin-top: 2px;
+  font-size: 10px;
+  color: #7a8798;
+}
+.arrow {
+  width: 2px;
+  height: 14px;
+  background-color: #c7d4e4;
+  margin-left: 20px;
+  margin-top: 2px;
+  margin-bottom: 2px;
+}
+.branch {
+  flex-direction: row;
+  margin-top: 4px;
+}
+.branch-col {
+  flex: 1;
+  margin-right: 6px;
+}
+.branch-col:last-child {
+  margin-right: 0;
+}
+.branch-label {
+  font-size: 10px;
+  font-weight: bold;
+  padding: 2px 7px;
+  border-radius: 9px;
+  margin-bottom: 4px;
+  align-self: flex-start;
+}
+.branch-label.red {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+.branch-label.green {
+  background-color: #e9f7ef;
+  color: #166534;
+}
+.node.allow {
+  border-color: #b7e4c7;
+  background-color: #f4fbf6;
+}
+.outcomes {
+  flex-direction: row;
+  margin-top: 6px;
+}
+.outcome {
+  flex: 1;
+  margin-right: 6px;
+  padding: 9px;
+  border-radius: 10px;
+  border-width: 1px;
+  border-style: solid;
+  align-items: center;
+}
+.outcome:last-child {
+  margin-right: 0;
+}
+.outcome.red {
+  border-color: #f1aeb2;
+  background-color: #fff5f5;
+}
+.outcome.green {
+  border-color: #b7e4c7;
+  background-color: #f4fbf6;
+}
+.outcome.active {
+  border-color: #d9363e;
+  background-color: #ffecef;
+}
+.outcome.green.active {
+  border-color: #1f9d55;
+  background-color: #e8f8ee;
+}
+.outcome-title {
+  font-size: 12px;
+  font-weight: bold;
+  color: #9f1239;
+}
+.outcome.green .outcome-title {
+  color: #166534;
+}
+.outcome-sub {
+  margin-top: 2px;
+  font-size: 10px;
+  color: #5a6779;
+}
+.controls {
+  flex-direction: row;
+  margin-top: 10px;
+}
+.ctrl {
+  flex: 1;
+  height: 34px;
+  border-radius: 8px;
+  font-size: 12px;
+  background-color: #ffffff;
+  color: #48607f;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #dbe6f6;
+  margin-right: 6px;
+}
+.ctrl:last-child {
+  margin-right: 0;
+}
+.ctrl.primary {
+  background-color: #2f6bff;
+  color: #ffffff;
+  border-color: #2f6bff;
+}
+</style>

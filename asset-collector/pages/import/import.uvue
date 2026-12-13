@@ -12,6 +12,15 @@
       <text v-if="errorText.length > 0" class="error">{{ errorText }}</text>
     </view>
 
+    <view v-if="showRulePrompt" class="card">
+      <text class="section">导入校验规则</text>
+      <text v-if="ruleSummaryText.length > 0" class="hint">上次规则：{{ ruleSummaryText }}</text>
+      <text v-else class="hint">还没有校验规则，请先定义。</text>
+      <text v-if="rulePromptMessage.length > 0" class="error">{{ rulePromptMessage }}</text>
+      <button class="primary" :disabled="busy || ruleSummaryText.length == 0" @click="useLastRules">延用上次规则</button>
+      <button class="secondary" :disabled="busy" @click="redefineRules">重新定义规则</button>
+    </view>
+
     <view v-if="summary != null" class="card">
       <text class="section">核对结果</text>
       <text class="meta">{{ sourceText }}</text>
@@ -23,16 +32,64 @@
       />
       <text class="meta">共 {{ summary.totalRows }} 行数据</text>
 
-      <view v-if="preview.length > 0" class="anomaly-box">
-        <text class="section warn">需要留意的行（前 20 条）</text>
-        <view v-for="item in preview" :key="item.importRow.toString()" class="anomaly">
-          <text class="anomaly-row">第 {{ item.importRow }} 行</text>
-          <text class="anomaly-text">{{ item.detail }}</text>
+      <!-- 问题行不再截断，全部渲染在这个定高纵向 scroll-view 里：
+           外层页面本身也是 scroll-view，内层必须给死高度才能滚，
+           并开 custom-nested-scroll 让内外两层协商手势，右侧保留原生滚动条。
+           同一行只出现一次行号，该行所有问题项在右侧横向排列，超出宽度时
+           由内层横向 scroll-view 自己滚动，不撑宽整页。 -->
+      <view v-if="issueGroups.length > 0" class="anomaly-box">
+        <text class="section warn">需要留意的行（共 {{ issueGroups.length }} 行 / {{ ruleIssues.length }} 项）</text>
+        <!-- 纵向列表外面再包一层定位容器：系统原生竖向滚动条在安卓真机不渲染，
+             :show-scrollbar="true" 也没有任何视觉产物，所以按横向滑块同样的办法
+             自绘一条常驻的竖向轨道 + thumb，绝对定位盖在列表右边缘。 -->
+        <view class="anomaly-list-wrap">
+          <scroll-view
+            :id="'anomaly-vlist'"
+            class="anomaly-scroll"
+            direction="vertical"
+            :show-scrollbar="true"
+            :custom-nested-scroll="true"
+            @scroll="onListScroll"
+          >
+            <view v-for="group in issueGroups" :key="group.importRow.toString()" class="anomaly">
+              <text class="anomaly-row">第 {{ group.importRow }} 行</text>
+              <scroll-view
+                :id="'anomaly-sv-' + group.importRow.toString()"
+                class="anomaly-items-scroll"
+                direction="horizontal"
+                :show-scrollbar="true"
+                :custom-nested-scroll="true"
+                @scroll="(e: UniScrollEvent) => onRowScroll(group.importRow, e)"
+              >
+                <view :id="'anomaly-items-' + group.importRow.toString()" class="anomaly-items">
+                  <view
+                    v-for="item in group.items"
+                    :key="group.importRow.toString() + item.column + item.type"
+                    :class="item.action == 'block' ? 'anomaly-chip chip-block' : 'anomaly-chip chip-warn'"
+                  >
+                    <text :class="item.action == 'block' ? 'chip-text chip-text-block' : 'chip-text chip-text-warn'">{{ item.detail }}</text>
+                  </view>
+                </view>
+              </scroll-view>
+              <!-- 系统原生横向滚动条在真机上不渲染，这里自绘一条：只在内容
+                   实际溢出时出现，thumb 宽度按「视口/内容」比例，位置随横滑变化。 -->
+              <view v-if="hasOverflow(group.importRow)" class="anomaly-hbar">
+                <view class="anomaly-hbar-thumb" :style="thumbStyle(group.importRow)"></view>
+              </view>
+            </view>
+          </scroll-view>
+        <!-- 常驻竖向滑块：内容不足一屏时不显示，显示时盖在列表最右侧 6px，
+             不压行号（行号在最左 72px）也不压问题标签正文（标签右内边距 8px）。 -->
+        <view v-if="vbarVisible" class="anomaly-vbar">
+          <view class="anomaly-vbar-thumb" :style="vbarThumbStyle()"></view>
         </view>
-        <text v-if="summary.anomalies.length > 20" class="meta">其余 {{ summary.anomalies.length - 20 }} 条见导出的异常清单</text>
+        </view>
       </view>
 
-      <button class="primary" :disabled="busy" @click="confirmImport">确认导入</button>
+      <text v-if="blocked" class="error">有“阻止导入”规则未通过，请修正数据或调整规则后再导入。</text>
+      <!-- blocked 时不能禁用按钮：禁用后点击没有回调，用户只看到蓝按钮没反应。
+           改成警示色但仍可点，点击后用 showModal 说明原因和条数。 -->
+      <button :class="blocked ? 'primary blocked-button' : 'primary'" :disabled="busy" @click="confirmImport">确认导入</button>
       <text class="hint">导入后空编号行和重复编号行都会保留，扫码时按实际情况选择。</text>
     </view>
   </view>
@@ -40,14 +97,20 @@
 </template>
 
 <script setup lang="uts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { buildImport } from '../../core/importer.uts'
-import type { ImportAnomaly, ImportSummary } from '../../core/importer.uts'
+import type { ImportSummary } from '../../core/importer.uts'
+import { applyImportRules, groupRuleIssuesByRow, hasHorizontalOverflow } from '../../core/import-rules.uts'
+import type { ImportRuleIssue, ImportRuleIssueGroup } from '../../core/import-rules.uts'
 import { createEmptyState } from '../../core/store.uts'
+import type { ImportRule, Settings } from '../../core/store.uts'
+import type { CsvTable } from '../../core/types.uts'
 import { clearOutsidePhotos, getState, setState } from '../../core/session.uts'
 import { createFileGateway, sandboxRoot } from '../../platform/uni-adapters.uts'
 import { pickWithSaf } from '../../platform/android-saf.uts'
-import { archiveState, nowStamp, saveState } from '../../platform/persist.uts'
+import { archiveState, loadState, nowStamp, saveState } from '../../platform/persist.uts'
+import { dlog } from '../../platform/dlog.uts'
 import { isSupportedFile, parseSheetFile } from '../../core/sheet-import.uts'
 import { xlsxStage } from '../../core/xlsx.uts'
 import type { SheetParseResult } from '../../core/sheet-import.uts'
@@ -59,14 +122,260 @@ const errorText = ref('')
 const busy = ref(false)
 const summary = ref<ImportSummary | null>(null)
 const sourceText = ref('')
+const pendingTable = ref<CsvTable | null>(null)
+const pendingHeaderRow = ref(1)
+const showRulePrompt = ref(false)
+const ruleSummaryText = ref('')
+const rulePromptMessage = ref('')
+const ruleIssues = ref<ImportRuleIssue[]>([])
+const blocked = ref(false)
+const returningFromRules = ref(false)
 
-const preview = computed((): ImportAnomaly[] => {
-  const current = summary.value
-  if (current == null) {
-    return []
-  }
-  return current.anomalies.slice(0, 20)
+// 页面展示按行聚合：同一行只显示一次行号，所有问题项排在行号右侧
+const issueGroups = computed((): ImportRuleIssueGroup[] => {
+  return groupRuleIssuesByRow(ruleIssues.value)
 })
+
+/**
+ * 每行横向状态（逻辑 px，全部来自真实布局测量）：
+ * viewport 是横向 scroll-view 的可视宽，content 是 chip 容器的内容宽，
+ * left 是当前偏移（来自 scroll 事件）。不再用「窗口宽 - 固定常数」估算，
+ * 避免不同机型宽度/密度下出现假横向滑块或漏掉真实溢出。
+ */
+type RowMetrics = {
+  row: number
+  viewport: number
+  content: number
+  left: number
+}
+
+const rowMetrics = ref<RowMetrics[]>([])
+// 首帧布局未完成时 bounding rect 可能拿到 0，最多再量 4 次（约 0.5s）
+const MEASURE_RETRY_LIMIT: number = 4
+const MEASURE_RETRY_DELAY: number = 120
+
+function findRowMetrics(row: number): RowMetrics | null {
+  const list = rowMetrics.value
+  for (let i: number = 0; i < list.length; i++) {
+    if (list[i].row == row) {
+      return list[i]
+    }
+  }
+  return null
+}
+
+/** 只有视口和内容都量到、且内容真的超出视口 1px 以上才显示滑块。 */
+function hasOverflow(row: number): boolean {
+  const info = findRowMetrics(row)
+  if (info == null) {
+    return false
+  }
+  return hasHorizontalOverflow(info.viewport, info.content)
+}
+
+/** 滑块宽度按视口/内容比例，位置按已滚距离比例，最短 24px 保证可见。 */
+function thumbStyle(row: number): string {
+  const info = findRowMetrics(row)
+  if (info == null || !hasOverflow(row)) {
+    return ''
+  }
+  const viewport: number = info.viewport
+  const content: number = info.content
+  let thumb: number = (viewport * viewport) / content
+  if (thumb < 24) {
+    thumb = 24
+  }
+  const maxLeft: number = viewport - thumb
+  const maxScroll: number = content - viewport
+  let ratio: number = maxScroll > 0 ? info.left / maxScroll : 0
+  if (ratio < 0) {
+    ratio = 0
+  }
+  if (ratio > 1) {
+    ratio = 1
+  }
+  const left: number = maxLeft * ratio
+  return 'width:' + thumb.toFixed(1) + 'px;left:' + left.toFixed(1) + 'px;'
+}
+
+/** 横滑只更新偏移；视口/内容宽度由 measureRows 重新测量，不在滚动里猜。 */
+function onRowScroll(row: number, e: UniScrollEvent): void {
+  const left: number = e.detail.scrollLeft
+  const list = rowMetrics.value
+  const next: RowMetrics[] = []
+  let found: boolean = false
+  for (let i: number = 0; i < list.length; i++) {
+    if (list[i].row == row) {
+      next.push({ row: row, viewport: list[i].viewport, content: list[i].content, left: left } as RowMetrics)
+      found = true
+    } else {
+      next.push(list[i])
+    }
+  }
+  if (!found) {
+    // 还没量过宽度就先记偏移，等测量完成后再决定是否画滑块
+    next.push({ row: row, viewport: 0, content: 0, left: left } as RowMetrics)
+  }
+  rowMetrics.value = next
+}
+
+/**
+ * 逐个问题行量真实宽度（行数不限，单问题项的长文本同样参与）：
+ * 视口 = 横向 scroll-view 的 bounding rect 宽，
+ * 内容 = 内层 chip 容器 bounding rect 宽。
+ * 返回值 false 表示有行还是 0（布局未完成），由调用方按次数重试。
+ */
+function measureRows(): boolean {
+  const groups = issueGroups.value
+  if (groups.length == 0) {
+    rowMetrics.value = []
+    return true
+  }
+  const next: RowMetrics[] = []
+  let complete: boolean = true
+  let overflowCount: number = 0
+  let overflowText: string = ''
+  for (let i: number = 0; i < groups.length; i++) {
+    const row: number = groups[i].importRow
+    const view = uni.getElementById('anomaly-sv-' + row.toString())
+    const inner = uni.getElementById('anomaly-items-' + row.toString())
+    let viewport: number = 0
+    let content: number = 0
+    if (view != null) {
+      const viewRect = view.getBoundingClientRect()
+      viewport = viewRect.width
+    }
+    if (inner != null) {
+      const innerRect = inner.getBoundingClientRect()
+      content = innerRect.width
+    }
+    if (viewport <= 0 || content <= 0) {
+      complete = false
+    } else if (content > viewport + 1) {
+      overflowCount += 1
+      overflowText += ' ' + row.toString() + ':' + viewport.toFixed(1) + '/' + content.toFixed(1)
+    }
+    let left: number = 0
+    const prev = findRowMetrics(row)
+    if (prev != null) {
+      left = prev.left
+    }
+    next.push({ row: row, viewport: viewport, content: content, left: left } as RowMetrics)
+  }
+  rowMetrics.value = next
+  dlog('[import] 横向测量 ' + groups.length.toString() + ' 行，溢出 ' + overflowCount.toString() + ' 行' + overflowText)
+  return complete
+}
+
+function measureRowsWithRetry(attempt: number): void {
+  let complete: boolean = false
+  try {
+    complete = measureRows()
+  } catch (error) {
+    console.log('[import] 横向测量失败：' + error.toString())
+    return
+  }
+  if (!complete && attempt < MEASURE_RETRY_LIMIT) {
+    setTimeout(() => {
+      measureRowsWithRetry(attempt + 1)
+    }, MEASURE_RETRY_DELAY)
+  }
+}
+
+/**
+ * 纵向滑块状态：内容高来自 scroll 事件的 scrollHeight，viewport 就是 CSS 里的
+ * 360px 定高（必须与 .anomaly-list-wrap / .anomaly-scroll / .anomaly-vbar 的
+ * height 保持一致，改样式时要同步改这里）。thumb 高度按「视口/内容」比例算，
+ * 位置按已滚距离比例算。
+ */
+const LIST_VIEWPORT_HEIGHT: number = 360
+const vbarVisible = ref(false)
+const vbarThumbTop = ref(0)
+const vbarThumbHeight = ref(0)
+
+function applyVerticalBar(content: number, scrollTop: number): void {
+  const viewport: number = LIST_VIEWPORT_HEIGHT
+  if (content <= viewport + 1) {
+    // 内容不足一屏：不画滑块，避免出现「满格」的假滚动条
+    vbarVisible.value = false
+    return
+  }
+  // content > viewport 时比值必然小于满格，无需再夹一次上限
+  let thumb: number = (viewport * viewport) / content
+  if (thumb < 24) {
+    thumb = 24
+  }
+  const maxTop: number = viewport - thumb
+  const maxScroll: number = content - viewport
+  let ratio: number = maxScroll > 0 ? scrollTop / maxScroll : 0
+  if (ratio < 0) {
+    ratio = 0
+  }
+  if (ratio > 1) {
+    ratio = 1
+  }
+  vbarVisible.value = true
+  vbarThumbHeight.value = thumb
+  vbarThumbTop.value = maxTop * ratio
+}
+
+function vbarThumbStyle(): string {
+  if (!vbarVisible.value) {
+    return ''
+  }
+  return 'top:' + vbarThumbTop.value.toFixed(1) + 'px;height:' + vbarThumbHeight.value.toFixed(1) + 'px;'
+}
+
+function onListScroll(e: UniScrollEvent): void {
+  applyVerticalBar(e.detail.scrollHeight, e.detail.scrollTop)
+}
+
+/**
+ * 首帧后轻推 1px 再推回：用户还没滑之前拿不到 scrollHeight，
+ * 只有先滚一下才有 scroll 事件，滑块才能在「顶部」这个初始状态就显示出来。
+ */
+function probeVerticalBar(): void {
+  const el = uni.getElementById('anomaly-vlist')
+  if (el == null) {
+    return
+  }
+  el.scrollBy(0, 1)
+  setTimeout(() => {
+    const el2 = uni.getElementById('anomaly-vlist')
+    if (el2 != null) {
+      el2.scrollBy(0, -1)
+    }
+  }, 250)
+}
+
+/**
+ * 首帧后把横向滑块测量推迟到布局完成：nextTick 只能保证数据已渲染，
+ * 拿不到真实布局宽度，所以再等一小段时间并按 retry 补量。
+ * 不再用 scrollBy 探针——探针只能触发「有滚动」的行，单问题项的长文本行
+ * 即使溢出也可能拿不到事件，正是上一轮漏掉滑块的原因。
+ */
+function probeHorizontalBars(): void {
+  measureRowsWithRetry(0)
+}
+
+function refreshRulePrompt() {
+  const state = getState()
+  const rules = state.settings.importRules
+  if (rules.length == 0) {
+    ruleSummaryText.value = ''
+    rulePromptMessage.value = ''
+    return
+  }
+  let text: string = ''
+  for (let i: number = 0; i < rules.length; i++) {
+    const rule = rules[i]
+    const type: string = rule.type == 'required' ? '必填' : '唯一'
+    const action: string = rule.action == 'block' ? '阻止' : '提示'
+    text += (text.length > 0 ? '；' : '') + rule.column + ' ' + type + '（' + action + '）'
+  }
+  ruleSummaryText.value = text
+  rulePromptMessage.value = ''
+}
 
 /**
  * 扩展名过滤在 App 端只有鸿蒙生效，安卓/iOS 选到别的文件要自己拦。
@@ -187,9 +496,19 @@ async function readFile(rawPath: string): Promise<void> {
     console.log('[import] 开始解析 ' + used + ' 共 ' + data.length.toString() + ' 字节')
     const parsed: SheetParseResult = parseSheetFile(data, used)
     console.log('[import] 解析完成 表头行 ' + parsed.headerRow.toString() + ' 行数 ' + parsed.table.rows.length.toString())
-    step = '校验清单'
-    const built: ImportSummary = buildImport(parsed.table, parsed.headerRow)
-    summary.value = built
+    step = '等待校验规则'
+    pendingTable.value = parsed.table
+    pendingHeaderRow.value = parsed.headerRow
+    summary.value = null
+    ruleIssues.value = []
+    blocked.value = false
+    showRulePrompt.value = true
+    try {
+      await loadState()
+    } catch (error) {
+      console.log('读取校验规则失败：' + error.toString())
+    }
+    refreshRulePrompt()
     if (fileName.value.length == 0) {
       fileName.value = baseName(used)
     }
@@ -203,12 +522,77 @@ async function readFile(rawPath: string): Promise<void> {
     errorText.value = ''
   } catch (error) {
     summary.value = null
+    showRulePrompt.value = false
+    pendingTable.value = null
     sourceText.value = ''
     errorText.value = step + ' 失败：' + error.toString() + '｜' + xlsxStage()
   } finally {
     busy.value = false
   }
 }
+
+function runWithRules(rules: ImportRule[]) {
+  const table = pendingTable.value
+  if (table == null) {
+    return
+  }
+  const built: ImportSummary = buildImport(table, pendingHeaderRow.value)
+  const result = applyImportRules(built.assets, rules)
+  rowMetrics.value = []
+  vbarVisible.value = false
+  vbarThumbTop.value = 0
+  vbarThumbHeight.value = 0
+  summary.value = built
+  ruleIssues.value = result.issues
+  blocked.value = result.blocked
+  showRulePrompt.value = false
+  errorText.value = ''
+  // 等列表渲染完再轻推一次：纵向探测拿 scrollHeight 决定竖滑块，横向探测决定行内滑块
+  nextTick(() => {
+    setTimeout(() => {
+      probeVerticalBar()
+      probeHorizontalBars()
+    }, 150)
+  })
+}
+
+async function useLastRules() {
+  try {
+    await loadState()
+  } catch (error) {
+    console.log('读取校验规则失败：' + error.toString())
+  }
+  const rules = getState().settings.importRules
+  if (rules.length == 0) {
+    uni.navigateTo({ url: '/pages/import-rules/import-rules' })
+    return
+  }
+  runWithRules(rules)
+}
+
+function redefineRules() {
+  returningFromRules.value = true
+  uni.navigateTo({ url: '/pages/import-rules/import-rules' })
+}
+
+onShow(async () => {
+  if (pendingTable.value == null) {
+    return
+  }
+  try {
+    await loadState()
+  } catch (error) {
+    console.log('读取校验规则失败：' + error.toString())
+  }
+  refreshRulePrompt()
+  if (returningFromRules.value) {
+    returningFromRules.value = false
+    const rules = getState().settings.importRules
+    if (rules.length > 0) {
+      runWithRules(rules)
+    }
+  }
+})
 
 function pickFile() {
   errorText.value = ''
@@ -279,9 +663,31 @@ async function confirmImport(): Promise<void> {
   if (built == null) {
     return
   }
+  if (blocked.value) {
+    // 只统计“阻止导入”类问题：同一批问题里可能混着仅提示规则，不能拿总数忽悠用户
+    let blockCount: number = 0
+    for (let i: number = 0; i < ruleIssues.value.length; i++) {
+      if (ruleIssues.value[i].action == 'block') {
+        blockCount += 1
+      }
+    }
+    uni.showModal({
+      title: '暂时不能导入',
+      content: '当前有阻止导入规则未通过，共 ' + blockCount.toString() +
+        ' 条问题；请修正数据，或把规则改为仅提示后再导入。',
+      showCancel: false,
+      confirmText: '知道了'
+    })
+    return
+  }
   busy.value = true
   const t0: number = new Date().getTime()
   try {
+    try {
+      await loadState()
+    } catch (error) {
+      console.log('读取本地状态失败：' + error.toString())
+    }
     const current = getState()
     if (current.assets.length > 0) {
       const ok: boolean = await confirmDialog('再次导入会把当前清单和采集数据归档，然后使用新清单。确定继续？')
@@ -293,7 +699,16 @@ async function confirmImport(): Promise<void> {
       console.log('[import] 归档完成 +' + (new Date().getTime() - t0).toString() + 'ms')
     }
     const fresh = createEmptyState()
-    fresh.settings = current.settings
+    // 新清单的行和字段都可能变化，旧主键链必须重新配置。
+    fresh.settings = {
+      collectorId: current.settings.collectorId,
+      photoQuality: current.settings.photoQuality,
+      continuousScan: current.settings.continuousScan,
+      primaryKeyFields: [],
+      qrDetectedFields: [],
+      importRules: current.settings.importRules,
+      importRulesAt: current.settings.importRulesAt
+    } as Settings
     fresh.assets = built.assets
     // 列模型跟随本次导入的真实表头：详情页渲染与「资产清单_更新.csv」都用它
     fresh.columns = built.columns
@@ -368,22 +783,113 @@ async function confirmImport(): Promise<void> {
 .anomaly-box {
   margin-top: 12px;
 }
+/* 不给高度时 scroll-view 的高度取子元素高度之和，等于没有可滚区域；
+   宽高都写死，滚动条才贴在列表右侧，而不是跑到卡片外。
+   外层 wrap 只负责给自绘竖滑块提供定位基准，高度与列表保持一致。 */
+.anomaly-list-wrap {
+  position: relative;
+  width: 100%;
+  height: 360px;
+}
+.anomaly-scroll {
+  width: 100%;
+  height: 360px;
+}
+/* 常驻竖向滑块：轨道铺满列表可视高度、贴右边缘 6px，thumb 按比例定位。
+   宽度 6px 小于问题标签右内边距 8px，只压到标签背景不压文字，更不会碰行号。 */
+.anomaly-vbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 360px;
+  border-radius: 3px;
+  background-color: #e3e6eb;
+}
+.anomaly-vbar-thumb {
+  position: absolute;
+  left: 0;
+  width: 6px;
+  border-radius: 3px;
+  background-color: #8b9198;
+}
 .anomaly {
+  position: relative;
   flex-direction: row;
+  align-items: center;
   padding: 6px 0;
   border-bottom-width: 1px;
   border-bottom-style: solid;
   border-bottom-color: #f0f1f3;
 }
 .anomaly-row {
-  width: 80px;
+  width: 72px;
   font-size: 12px;
+  font-weight: bold;
   color: #d97706;
 }
-.anomaly-text {
+/* 横向 scroll-view 必须有确定宽度：flex:1 + width:0 才肯收缩到行号右侧，
+   否则子项会把整行（连带整页）撑宽，纵向列表也跟着横向溢出。
+   高度跟小标签一致，滚动条贴在这一行底部。
+   flex-direction:row 是关键：scroll-view 内部内容容器默认沿用列方向，
+   单行 wrapper 会被拉伸成视口宽，HorizontalScrollView 认为内容没超出，
+   真机横滑完全没反应；改成 row 后内容按 chip 自然宽度撑开。 */
+.anomaly-items-scroll {
   flex: 1;
-  font-size: 12px;
-  color: #5c6370;
+  width: 0;
+  height: 30px;
+  flex-direction: row;
+}
+/* flex-shrink:0 防止内容容器在 row 方向被压回视口宽，否则仍无横向溢出 */
+.anomaly-items {
+  flex-direction: row;
+  flex-shrink: 0;
+  align-items: center;
+}
+/* 行内自定义横向滑块：系统原生滚动条在真机不渲染，这里补一条清晰可见的。
+   轨道铺在行号右侧、行底部 6px 内边距里，不挡文字；只在内容溢出时出现。 */
+.anomaly-hbar {
+  position: absolute;
+  left: 72px;
+  right: 0;
+  bottom: 1px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: #eceef1;
+}
+.anomaly-hbar-thumb {
+  position: absolute;
+  top: 0;
+  height: 4px;
+  border-radius: 2px;
+  background-color: #9aa0a6;
+}
+/* flex-shrink: 0 保证小标签不被压缩，超出时才会真正产生横向滚动 */
+.anomaly-chip {
+  flex-direction: row;
+  flex-shrink: 0;
+  margin-right: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border-width: 1px;
+  border-style: solid;
+}
+.chip-block {
+  background-color: #fdecec;
+  border-color: #f3c2c5;
+}
+.chip-warn {
+  background-color: #fff4e5;
+  border-color: #f5d9a8;
+}
+.chip-text {
+  font-size: 11px;
+}
+.chip-text-block {
+  color: #d9363e;
+}
+.chip-text-warn {
+  color: #b45309;
 }
 .primary {
   margin-top: 16px;
@@ -391,5 +897,9 @@ async function confirmImport(): Promise<void> {
   color: #ffffff;
   border-radius: 8px;
   font-size: 15px;
+}
+/* 阻止导入时只换颜色，不禁用：点击仍要能弹出说明 */
+.blocked-button {
+  background-color: #d97706;
 }
 </style>

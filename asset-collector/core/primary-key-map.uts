@@ -1,0 +1,89 @@
+import type { PrimaryKeyMapping } from './store.uts'
+import type { CsvTable } from './types.uts'
+import { parseCsv } from './csv.uts'
+import { charCode } from './chars.uts'
+
+export type PrimaryKeyMapResult = {
+  mappings: PrimaryKeyMapping[]
+  error: string
+}
+
+function headerIndex(headers: string[], name: string): number {
+  for (let i: number = 0; i < headers.length; i++) {
+    if (headers[i].trim().toLowerCase() == name) {
+      return i
+    }
+  }
+  return -1
+}
+
+function cell(row: string[], index: number): string {
+  if (index < 0 || index >= row.length) {
+    return ''
+  }
+  return row[index].trim()
+}
+
+/** 只接受纯数字行号；脏值按 0 处理，后续还能用财政编号/资产编号兜底。 */
+function parseRowNumber(text: string): number {
+  if (text.length == 0) {
+    return 0
+  }
+  let value: number = 0
+  for (let i: number = 0; i < text.length; i++) {
+    const c: number = charCode(text, i)
+    if (c < 48 || c > 57) {
+      return 0
+    }
+    value = value * 10 + (c - 48)
+  }
+  return value
+}
+
+/**
+ * 解析标签工具导出的「资产二维码主键映射.csv」。
+ * 必需列：primary_key；field_label/field_key、original、row、cz、zc 缺省时按空值处理。
+ */
+export function parsePrimaryKeyMappings(text: string): PrimaryKeyMapResult {
+  const table: CsvTable = parseCsv(text)
+  if (table.headers.length == 0) {
+    return { mappings: [], error: 'CSV 是空的' } as PrimaryKeyMapResult
+  }
+  const pkIndex: number = headerIndex(table.headers, 'primary_key')
+  if (pkIndex < 0) {
+    return {
+      mappings: [],
+      error: 'CSV 缺少 primary_key 列，请选择标签工具导出的主键映射文件'
+    } as PrimaryKeyMapResult
+  }
+  const labelIndex: number = headerIndex(table.headers, 'field_label')
+  const keyIndex: number = headerIndex(table.headers, 'field_key')
+  const originalIndex: number = headerIndex(table.headers, 'original')
+  const rowIndex: number = headerIndex(table.headers, 'row')
+  const czIndex: number = headerIndex(table.headers, 'cz')
+  const zcIndex: number = headerIndex(table.headers, 'zc')
+
+  const mappings: PrimaryKeyMapping[] = []
+  for (let i: number = 0; i < table.rows.length; i++) {
+    const row: string[] = table.rows[i]
+    const primaryKey: string = cell(row, pkIndex)
+    if (primaryKey.length == 0) {
+      continue
+    }
+    const fieldLabel: string = cell(row, labelIndex).length > 0
+      ? cell(row, labelIndex)
+      : cell(row, keyIndex)
+    mappings.push({
+      primaryKey,
+      fieldLabel,
+      original: cell(row, originalIndex),
+      row: parseRowNumber(cell(row, rowIndex)),
+      cz: cell(row, czIndex),
+      zc: cell(row, zcIndex)
+    } as PrimaryKeyMapping)
+  }
+  if (mappings.length == 0) {
+    return { mappings: [], error: 'CSV 里没有可用的主键映射行' } as PrimaryKeyMapResult
+  }
+  return { mappings, error: '' } as PrimaryKeyMapResult
+}

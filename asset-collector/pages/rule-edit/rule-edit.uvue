@@ -1,0 +1,545 @@
+<template>
+  <!-- 鸿蒙 App 是 VDOM 模式、页面本身不滚；最外层必须 scroll-view + 内联 flex:1。
+       页面内不再嵌 scroll-view、不用固定定位层：避免子滚动/遮罩吞掉触摸事件。
+       交互行一律用 view + @click，不要用 button 包 text：真机上 button 内嵌 text 后
+       点击落点会丢失（uiautomator 仍报 clickable，但点了没反应）。 -->
+  <scroll-view style="flex:1">
+  <view class="page">
+    <text class="kicker">资产盘点 · 导入设置</text>
+    <text class="title">{{ editingId == 0 ? '添加规则' : '编辑规则' }}</text>
+    <text class="hint">选字段、勾检查项、选处理方式。</text>
+
+    <view class="card">
+      <view class="card-head">
+        <view class="step"><text class="step-text">1</text></view>
+        <text class="section">选字段</text>
+        <text class="meta">共 {{ columns.length }} 个 · 上下滑动</text>
+      </view>
+      <!-- 只取 item、不取 index：和设置页 fieldOptions 的已验证写法一致。
+           带 index 的 v-for 配 @click="method(index)" 在真机上点击会丢，
+           改成 item-only 后由方法内部 indexOf 定位。 -->
+      <view
+        v-for="c in columns"
+        :key="c"
+        :class="c == field ? 'pick active' : 'pick'"
+        @click="selectField(c)"
+      >
+        <text :class="c == field ? 'pick-text on' : 'pick-text'">{{ c }}</text>
+        <view v-if="c == field" class="dot on">
+          <text class="dot-mark">✓</text>
+        </view>
+        <view v-else class="dot"></view>
+      </view>
+      <text v-if="columns.length == 0" class="meta">还没有列，请先在导入页导入资产清单。</text>
+    </view>
+
+    <view class="card">
+      <view class="card-head">
+        <view class="step"><text class="step-text">2</text></view>
+        <text class="section">选规则</text>
+      </view>
+      <!-- 静态 view + @click 在当前 UVUE 版本下不挂点击（真机 clickable=false），
+           改成和字段行一致的 item-only v-for：由渲染层逐项生成，@click 才生效。 -->
+      <view
+        v-for="chk in checks"
+        :key="chk.key"
+        :class="isCheckOn(chk.key) ? 'check-row active' : 'check-row'"
+        @click="toggleCheck(chk.key)"
+      >
+        <view class="check-copy">
+          <text :class="isCheckOn(chk.key) ? 'check-title on' : 'check-title'">{{ chk.label }}</text>
+          <text class="check-desc">{{ chk.desc }}</text>
+        </view>
+        <view :class="isCheckOn(chk.key) ? 'dot on' : 'dot'">
+          <text v-if="isCheckOn(chk.key)" class="dot-mark">✓</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-head">
+        <view class="step"><text class="step-text">3</text></view>
+        <text class="section">选处理</text>
+      </view>
+      <view class="action-row">
+        <view
+          v-for="item in actions"
+          :key="item.key"
+          :class="actionClass(item.key)"
+          @click="setAction(item.key)"
+        >
+          <text :class="actionTitleClass(item.key)">{{ item.label }}</text>
+          <text class="action-desc">{{ item.desc }}</text>
+        </view>
+      </view>
+      <view class="summary">
+        <text class="summary-prefix">{{ editingId == 0 ? '将新增' : '将更新' }}</text>
+        <text class="summary-text">{{ summaryText }}</text>
+      </view>
+    </view>
+
+    <text v-if="message.length > 0" class="error">{{ message }}</text>
+    <view class="footer">
+      <button class="btn ghost" @click="cancel">取消</button>
+      <button class="btn primary" @click="confirm">确定</button>
+    </view>
+  </view>
+  </scroll-view>
+</template>
+
+<script lang="uts">
+import { getState } from '../../core/session.uts'
+import type { AppState, ImportRuleAction } from '../../core/store.uts'
+import { loadState } from '../../platform/persist.uts'
+import { dlog } from '../../platform/dlog.uts'
+
+type CheckOption = {
+  key: string
+  label: string
+  desc: string
+}
+
+type ActionOption = {
+  key: string
+  label: string
+  desc: string
+}
+
+export default {
+  data() {
+    return {
+      columns: [] as string[],
+      checks: [
+        { key: 'required', label: '必填', desc: '这一格不能空着' } as CheckOption,
+        { key: 'unique', label: '唯一', desc: '同样的内容只能出现一次' } as CheckOption,
+        { key: 'both', label: '两个都勾', desc: '不能空，也不能重复' } as CheckOption
+      ] as CheckOption[],
+      actions: [
+        { key: 'block', label: '阻止导入', desc: '有问题就不让导' } as ActionOption,
+        { key: 'warn', label: '仅提示', desc: '照样能导，问题行列出来' } as ActionOption
+      ] as ActionOption[],
+      editingId: 0,
+      field: '',
+      required: true,
+      unique: false,
+      action: 'block' as ImportRuleAction,
+      summaryText: '',
+      message: ''
+    }
+  },
+  onLoad() {
+    // 首次进入就确定顶部导航标题：直接同步读参数，不等 reload 的异步状态加载。
+    this.syncEditingId()
+    this.applyNavTitle()
+    this.reload()
+  },
+  onReady() {
+    // 兜底：导航栏真正就绪后再设一次，避免部分机型 onLoad 阶段设置不生效。
+    this.applyNavTitle()
+  },
+  methods: {
+    /** 顶部导航标题跟内容标题保持一致；pages.json 的静态“编辑规则”只做兜底。 */
+    applyNavTitle() {
+      uni.setNavigationBarTitle({
+        title: this.editingId == 0 ? '添加规则' : '编辑规则',
+        fail: (err) => {
+          dlog('[rule-edit] setNavigationBarTitle fail ' + (err.errMsg == null ? '' : err.errMsg))
+        }
+      })
+    },
+    /** 从导入校验规则页传来的 rule_edit_id 判断当前是新增还是编辑。 */
+    syncEditingId() {
+      let id = 0
+      try {
+        const rawId = uni.getStorageSync('rule_edit_id')
+        if (rawId != null && rawId.toString().length > 0) {
+          id = parseInt(rawId.toString())
+        }
+      } catch (error) {
+        id = 0
+      }
+      this.editingId = id
+    },
+    async reload() {
+      try {
+        await loadState()
+      } catch (error) {
+        console.log('读取本地状态失败：' + error.toString())
+      }
+      const state: AppState = getState()
+      this.columns = state.columns
+
+      // editingId 已由 onLoad 里的 syncEditingId 解析过，这里直接复用，不再重复读 rule_edit_id。
+      const id: number = this.editingId
+      let column = ''
+      let required = true
+      let unique = false
+      let action: ImportRuleAction = 'block'
+      try {
+        const rawColumn = uni.getStorageSync('rule_edit_column')
+        if (rawColumn != null) {
+          column = rawColumn.toString()
+        }
+        const rawRequired = uni.getStorageSync('rule_edit_required')
+        required = rawRequired != null && rawRequired.toString() == '1'
+        const rawUnique = uni.getStorageSync('rule_edit_unique')
+        unique = rawUnique != null && rawUnique.toString() == '1'
+        const rawAction = uni.getStorageSync('rule_edit_action')
+        if (rawAction != null && rawAction.toString() == 'warn') {
+          action = 'warn'
+        }
+      } catch (error) {
+        console.log('读取编辑参数失败：' + error.toString())
+      }
+      if (this.columns.indexOf(column) < 0 && this.columns.length > 0) {
+        column = this.columns[0]
+      }
+      this.field = column
+      this.required = required
+      this.unique = unique
+      this.action = action
+      this.refreshSummary()
+      dlog('[rule-edit] reload id=' + id.toString() + ' field=[' + column + '] columns=' +
+        this.columns.length.toString() + ' required=' + (required ? '1' : '0') +
+        ' unique=' + (unique ? '1' : '0') + ' action=' + action)
+    },
+    refreshSummary() {
+      let text = this.field
+      if (text.length == 0) {
+        text = '请先选字段'
+      }
+      let mode = ''
+      if (this.required && this.unique) {
+        mode = '必填 + 唯一'
+      } else if (this.required) {
+        mode = '必填'
+      } else if (this.unique) {
+        mode = '唯一'
+      } else {
+        mode = '未选检查项'
+      }
+      const suffix = this.action == 'block' ? '阻止导入' : '仅提示'
+      this.summaryText = text + ' · ' + mode + ' · ' + suffix
+    },
+    selectField(column: string) {
+      const index = this.columns.indexOf(column)
+      if (index < 0) {
+        return
+      }
+      this.field = column
+      this.message = ''
+      this.refreshSummary()
+      dlog('[rule-edit] selectField ' + index.toString() + ' -> [' + this.field + ']')
+    },
+    /** 检查项当前是否勾选：both 表示必填 + 唯一都开。 */
+    isCheckOn(key: string): boolean {
+      if (key == 'required') {
+        return this.required
+      }
+      if (key == 'unique') {
+        return this.unique
+      }
+      if (key == 'both') {
+        return this.required && this.unique
+      }
+      return false
+    },
+    toggleCheck(key: string) {
+      if (key == 'required') {
+        this.required = !this.required
+      } else if (key == 'unique') {
+        this.unique = !this.unique
+      } else if (key == 'both') {
+        const next = !(this.required && this.unique)
+        this.required = next
+        this.unique = next
+      } else {
+        return
+      }
+      this.message = ''
+      this.refreshSummary()
+      dlog('[rule-edit] check=' + key + ' required=' + (this.required ? '1' : '0') +
+        ' unique=' + (this.unique ? '1' : '0'))
+    },
+    actionClass(key: string): string {
+      if (this.action != key) {
+        return 'action-card'
+      }
+      return key == 'block' ? 'action-card active stop' : 'action-card active keep'
+    },
+    actionTitleClass(key: string): string {
+      if (this.action != key) {
+        return 'action-title'
+      }
+      return key == 'block' ? 'action-title stop-text' : 'action-title keep-text'
+    },
+    setAction(key: string) {
+      this.action = key == 'warn' ? 'warn' : 'block'
+      this.message = ''
+      this.refreshSummary()
+      dlog('[rule-edit] action=' + this.action)
+    },
+    cancel() {
+      dlog('[rule-edit] cancel')
+      uni.navigateBack({})
+    },
+    confirm() {
+      dlog('[rule-edit] confirm field=[' + this.field + '] required=' + (this.required ? '1' : '0') +
+        ' unique=' + (this.unique ? '1' : '0') + ' action=' + this.action)
+      if (this.field.length == 0) {
+        this.message = '请选择字段'
+        return
+      }
+      if (!this.required && !this.unique) {
+        this.message = '至少打开必填或唯一'
+        return
+      }
+      uni.setStorageSync('rule_edit_done', '1')
+      uni.setStorageSync('rule_edit_id', this.editingId.toString())
+      uni.setStorageSync('rule_edit_column', this.field)
+      uni.setStorageSync('rule_edit_required', this.required ? '1' : '0')
+      uni.setStorageSync('rule_edit_unique', this.unique ? '1' : '0')
+      uni.setStorageSync('rule_edit_action', this.action)
+      uni.navigateBack({})
+    }
+  }
+}
+</script>
+
+<style>
+.page {
+  padding: 16px;
+  background-color: #f4f5f7;
+}
+.kicker {
+  font-size: 12px;
+  color: #7a8798;
+}
+.title {
+  margin-top: 4px;
+  font-size: 24px;
+  font-weight: bold;
+  color: #101b2d;
+}
+.hint {
+  margin-top: 6px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: #7a8798;
+}
+.card {
+  padding: 14px;
+  margin-bottom: 12px;
+  background-color: #ffffff;
+  border-radius: 14px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #e3e6eb;
+}
+.card-head {
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.step {
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background-color: #e8f0ff;
+  align-items: center;
+  justify-content: center;
+  margin-right: 8px;
+}
+.step-text {
+  font-size: 11px;
+  font-weight: bold;
+  color: #1557c0;
+}
+.section {
+  font-size: 16px;
+  font-weight: bold;
+  color: #17243a;
+}
+.meta {
+  margin-left: auto;
+  font-size: 11px;
+  color: #7a8798;
+}
+.pick {
+  width: 100%;
+  height: auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #e3e9f3;
+  background-color: #ffffff;
+}
+.pick.active {
+  border-color: #2f6bff;
+  background-color: #eef4ff;
+}
+.pick-text {
+  flex: 1;
+  font-size: 15px;
+  font-weight: bold;
+  color: #1f2d44;
+}
+.pick-text.on {
+  color: #1557c0;
+}
+.dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #d7dee8;
+  background-color: #ffffff;
+  align-items: center;
+  justify-content: center;
+}
+.dot.on {
+  border-color: #2f6bff;
+  background-color: #2f6bff;
+}
+.dot-mark {
+  font-size: 13px;
+  font-weight: bold;
+  color: #ffffff;
+}
+.check-row {
+  width: 100%;
+  height: auto;
+  flex-direction: row;
+  align-items: center;
+  padding: 12px;
+  margin-top: 8px;
+  border-radius: 10px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #e3e9f3;
+  background-color: #ffffff;
+}
+.check-row.active {
+  border-color: #2f6bff;
+  background-color: #eef4ff;
+}
+.check-copy {
+  flex: 1;
+  flex-direction: column;
+  margin-right: 10px;
+}
+.check-title {
+  font-size: 15px;
+  font-weight: bold;
+  color: #1f2d44;
+}
+.check-title.on {
+  color: #1557c0;
+}
+.check-desc {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #7a8798;
+}
+.action-row {
+  flex-direction: row;
+}
+.action-card {
+  flex: 1;
+  height: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px;
+  margin-right: 8px;
+  border-radius: 10px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #e3e9f3;
+  background-color: #ffffff;
+}
+.action-card:last-child {
+  margin-right: 0;
+}
+.action-card.active.stop {
+  border-color: #d9363e;
+  background-color: #fff5f5;
+}
+.action-card.active.keep {
+  border-color: #1f9d55;
+  background-color: #f4fbf6;
+}
+.action-title {
+  font-size: 15px;
+  font-weight: bold;
+  color: #1f2d44;
+}
+.action-title.stop-text {
+  color: #b91c1c;
+}
+.action-title.keep-text {
+  color: #1f7a44;
+}
+.action-desc {
+  margin-top: 3px;
+  font-size: 10px;
+  color: #7a8798;
+}
+.summary {
+  flex-direction: row;
+  align-items: center;
+  margin-top: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background-color: #f7faff;
+}
+.summary-prefix {
+  font-size: 11px;
+  color: #7a8798;
+  margin-right: 6px;
+}
+.summary-text {
+  flex: 1;
+  font-size: 13px;
+  font-weight: bold;
+  color: #1557c0;
+}
+.error {
+  margin-top: 4px;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: #d9363e;
+}
+.footer {
+  flex-direction: row;
+  margin-top: 4px;
+  padding-bottom: 16px;
+}
+.btn {
+  flex: 1;
+  height: 46px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: bold;
+  margin-right: 10px;
+}
+.btn:last-child {
+  margin-right: 0;
+}
+.btn.ghost {
+  background-color: #ffffff;
+  color: #2f6bff;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #bcd4ff;
+}
+.btn.primary {
+  background-color: #2f6bff;
+  color: #ffffff;
+}
+</style>

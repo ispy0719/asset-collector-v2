@@ -5,10 +5,12 @@ const pagesJson = JSON.parse(readFileSync('asset-collector/pages.json', 'utf8'))
 const paths: string[] = pagesJson.pages.map((p: { path: string }) => p.path)
 
 describe('app routes', () => {
-  it('declares all six app routes in order', () => {
+  it('declares all eight app routes in order', () => {
     expect(paths).toEqual([
       'pages/index/index',
       'pages/import/import',
+      'pages/import-rules/import-rules',
+      'pages/rule-edit/rule-edit',
       'pages/scan/scan',
       'pages/asset/asset',
       'pages/records/records',

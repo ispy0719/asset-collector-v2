@@ -1,4 +1,15 @@
-import type { AppState, CollectionRecord, FieldChange, PhotoQuality, PhotoRef, Settings } from './store.uts'
+import type {
+  AppState,
+  CollectionRecord,
+  FieldChange,
+  ImportRule,
+  ImportRuleAction,
+  ImportRuleType,
+  PhotoQuality,
+  PhotoRef,
+  PrimaryKeyMapping,
+  Settings
+} from './store.uts'
 import { createEmptyState } from './store.uts'
 import type { PhotoFile } from './export-package.uts'
 import type { ImportedAsset } from './importer.uts'
@@ -110,12 +121,41 @@ export function serializeState(state: AppState): string {
     })
   }
 
+  const mappings: UTSJSONObject[] = []
+  for (let i: number = 0; i < state.primaryKeyMappings.length; i++) {
+    const mapping = state.primaryKeyMappings[i]
+    mappings.push({
+      p: mapping.primaryKey,
+      f: mapping.fieldLabel,
+      o: mapping.original,
+      r: mapping.row,
+      c: mapping.cz,
+      z: mapping.zc
+    })
+  }
+
+  const importRules: UTSJSONObject[] = []
+  for (let i: number = 0; i < state.settings.importRules.length; i++) {
+    const rule = state.settings.importRules[i]
+    importRules.push({ c: rule.column, t: rule.type, a: rule.action })
+  }
+  const settingsJson: UTSJSONObject = {
+    collectorId: state.settings.collectorId,
+    photoQuality: state.settings.photoQuality,
+    continuousScan: state.settings.continuousScan,
+    primaryKeyFields: state.settings.primaryKeyFields,
+    qrDetectedFields: state.settings.qrDetectedFields,
+    importRules: importRules,
+    importRulesAt: state.settings.importRulesAt
+  }
+
   const root: UTSJSONObject = {
     v: STATE_FORMAT_VERSION,
     schemaVersion: state.schemaVersion,
     archivedAt: state.archivedAt,
     columns: state.columns,
-    settings: state.settings,
+    settings: settingsJson,
+    primaryKeyMappings: mappings,
     assets: assets,
     records: records,
     changes: changes
@@ -177,10 +217,57 @@ function parseState(text: string): AppState {
   if (settings != null) {
     const quality: string | null = settings.getString("photoQuality")
     const continuous: boolean | null = settings.getBoolean("continuousScan")
+    const primaryFields: string[] | null = settings.getArray<string>("primaryKeyFields")
+    const fields: string[] = []
+    if (primaryFields != null) {
+      for (let i: number = 0; i < primaryFields.length; i++) {
+        const value: string = primaryFields[i].trim()
+        if (value.length > 0) {
+          fields.push(value)
+        }
+      }
+    } else {
+      // 旧状态只有单个 primaryKeyField，迁移成只有一项的主键链。
+      const legacy = settings.getString("primaryKeyField")
+      if (legacy != null && legacy.trim().length > 0) {
+        fields.push(legacy.trim())
+      }
+    }
+    const qrFields: string[] | null = settings.getArray<string>("qrDetectedFields")
+    const detected: string[] = []
+    if (qrFields != null) {
+      for (let i: number = 0; i < qrFields.length; i++) {
+        const value: string = qrFields[i].trim()
+        if (value.length > 0) {
+          detected.push(value)
+        }
+      }
+    }
+    const importRulesRaw = settings.getArray<UTSJSONObject>("importRules")
+    const importRules: ImportRule[] = []
+    if (importRulesRaw != null) {
+      for (let i: number = 0; i < importRulesRaw.length; i++) {
+        const item = importRulesRaw[i]
+        const column: string = textOf(item, "c")
+        const type: string = textOf(item, "t")
+        if (column.length > 0 && (type == 'required' || type == 'unique')) {
+          const action: string = textOf(item, "a")
+          importRules.push({
+            column,
+            type: type as ImportRuleType,
+            action: (action == 'block' ? 'block' : 'warn') as ImportRuleAction
+          } as ImportRule)
+        }
+      }
+    }
     base.settings = {
       collectorId: textOf(settings, "collectorId"),
       photoQuality: (quality == 'high' ? 'high' : 'normal') as PhotoQuality,
-      continuousScan: continuous == null ? false : continuous
+      continuousScan: continuous == null ? false : continuous,
+      primaryKeyFields: fields,
+      qrDetectedFields: detected,
+      importRules,
+      importRulesAt: textOf(settings, "importRulesAt")
     } as Settings
   }
 
@@ -252,6 +339,27 @@ function parseState(text: string): AppState {
       } as FieldChange)
     }
     base.changes = changes
+  }
+
+  const rawMappings = root.getArray<UTSJSONObject>("primaryKeyMappings")
+  if (rawMappings != null) {
+    const mappings: PrimaryKeyMapping[] = []
+    for (let i: number = 0; i < rawMappings.length; i++) {
+      const item = rawMappings[i]
+      const primaryKey: string = textOf(item, "p")
+      if (primaryKey.length == 0) {
+        continue
+      }
+      mappings.push({
+        primaryKey: primaryKey,
+        fieldLabel: textOf(item, "f"),
+        original: textOf(item, "o"),
+        row: numberOr(item, "r", 0),
+        cz: textOf(item, "c"),
+        zc: textOf(item, "z")
+      } as PrimaryKeyMapping)
+    }
+    base.primaryKeyMappings = mappings
   }
 
   return base

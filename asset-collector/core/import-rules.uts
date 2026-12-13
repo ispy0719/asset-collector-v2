@@ -1,0 +1,125 @@
+import type { ImportedAsset } from './importer.uts'
+import type { ImportRule } from './store.uts'
+
+export type ImportRuleIssue = {
+  importRow: number
+  column: string
+  type: string
+  action: string
+  value: string
+  detail: string
+}
+
+export type ImportRuleResult = {
+  issues: ImportRuleIssue[]
+  blocked: boolean
+}
+
+/** 导入页「需要留意的行」的一条：一行数据 + 这一行命中的全部不满足项。 */
+export type ImportRuleIssueGroup = {
+  importRow: number
+  items: ImportRuleIssue[]
+}
+
+/**
+ * 把按字段逐条产出的问题项按 importRow 聚合成行：
+ * 行按首次出现顺序排列，同一行的问题项保持原顺序。
+ * 只影响页面展示，不改变 applyImportRules 的返回结构。
+ */
+export function groupRuleIssuesByRow(issues: ImportRuleIssue[]): ImportRuleIssueGroup[] {
+  const groups: ImportRuleIssueGroup[] = []
+  for (let i: number = 0; i < issues.length; i++) {
+    const issue: ImportRuleIssue = issues[i]
+    let index: number = -1
+    for (let g: number = 0; g < groups.length; g++) {
+      if (groups[g].importRow == issue.importRow) {
+        index = g
+        break
+      }
+    }
+    if (index < 0) {
+      groups.push({ importRow: issue.importRow, items: [issue] } as ImportRuleIssueGroup)
+    } else {
+      groups[index].items.push(issue)
+    }
+  }
+  return groups
+}
+
+/**
+ * 横向溢出判定：viewport / content 都必须是真实测量的逻辑 px
+ * （视口取横向 scroll-view 的 bounding rect 宽，内容取 chip 容器宽）。
+ * 视口没量到（<= 0）时不显示滑块；内容要超出视口 1px 以上才算溢出，
+ * 防止亚像素误差在「刚好放得下」时冒出假滑块。
+ * 是否溢出与问题项个数无关，单个超长问题项同样适用。
+ */
+export function hasHorizontalOverflow(viewport: number, content: number): boolean {
+  return viewport > 0 && content > viewport + 1
+}
+
+function valueOf(asset: ImportedAsset, column: string): string {
+  const value: string | null = asset.fields[column]
+  return value == null ? '' : value.trim()
+}
+
+/**
+ * 按规则逐条检查导入数据。
+ * required：值为空即问题；unique：非空值出现多次即问题（空值由 required 负责）。
+ * action=block 时只要命中一条就 blocked=true，导入页据此禁用“确认导入”。
+ */
+export function applyImportRules(assets: ImportedAsset[], rules: ImportRule[]): ImportRuleResult {
+  const issues: ImportRuleIssue[] = []
+  let blocked: boolean = false
+  for (let r: number = 0; r < rules.length; r++) {
+    const rule = rules[r]
+    if (rule.type == 'required') {
+      for (let i: number = 0; i < assets.length; i++) {
+        const value: string = valueOf(assets[i], rule.column)
+        if (value.length == 0) {
+          issues.push({
+            importRow: assets[i].importRow,
+            column: rule.column,
+            type: rule.type,
+            action: rule.action,
+            value: '',
+            detail: '「' + rule.column + '」为空'
+          } as ImportRuleIssue)
+          if (rule.action == 'block') {
+            blocked = true
+          }
+        }
+      }
+    } else if (rule.type == 'unique') {
+      const counts: Record<string, number> = {} as Record<string, number>
+      for (let i: number = 0; i < assets.length; i++) {
+        const value: string = valueOf(assets[i], rule.column)
+        if (value.length == 0) {
+          continue
+        }
+        const current: number | null = counts[value]
+        counts[value] = (current == null ? 0 : current) + 1
+      }
+      for (let i: number = 0; i < assets.length; i++) {
+        const value: string = valueOf(assets[i], rule.column)
+        if (value.length == 0) {
+          continue
+        }
+        const count: number | null = counts[value]
+        if (count != null && count > 1) {
+          issues.push({
+            importRow: assets[i].importRow,
+            column: rule.column,
+            type: rule.type,
+            action: rule.action,
+            value,
+            detail: '「' + rule.column + '」重复，共 ' + count.toString() + ' 行：' + value
+          } as ImportRuleIssue)
+          if (rule.action == 'block') {
+            blocked = true
+          }
+        }
+      }
+    }
+  }
+  return { issues, blocked } as ImportRuleResult
+}

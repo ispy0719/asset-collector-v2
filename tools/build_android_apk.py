@@ -56,8 +56,11 @@ DEFAULT_GRADLE_DIST = Path(r"D:\Apps\Gradle\gradle-8.14.3")
 GRADLE_ZIP_URL = "https://mirrors.cloud.tencent.com/gradle/gradle-8.14.3-bin.zip"
 
 APPID = "__UNI__AEF491B"
-APPLICATION_ID = "cn.shanghai.xiangshan.assetcollect"
-APP_NAME = "资产盘点扫码"
+# 共存开发包：用 ASSET_APPLICATION_ID / ASSET_APP_NAME 覆盖包名与应用名，
+# 即可产出与正式包并存的开发版（applicationId 与 namespace 会一起改，
+# 否则 camera 等组件会静默失效）。不设变量时保持正式包不变。
+APPLICATION_ID = os.environ.get("ASSET_APPLICATION_ID", "cn.shanghai.xiangshan.assetcollect")
+APP_NAME = os.environ.get("ASSET_APP_NAME", "资产盘点扫码")
 VERSION_NAME = "0.3.5"
 VERSION_CODE = "125"
 # 默认只打真机需要的两个 ABI；环境变量 ANDROID_ABIS 可覆盖（逗号分隔），

@@ -1,0 +1,590 @@
+<template>
+  <view class="page-root">
+    <scroll-view style="flex:1">
+      <view class="page">
+        <text class="title">导入校验规则</text>
+        <text class="hint">先给表格定好规矩，导入时照着查。</text>
+
+        <view class="card">
+          <view class="card-head">
+            <text class="section">配置说明</text>
+            <text class="link" @click="toggleDetail">{{ showDetail ? '收起详细说明' : '展开详细说明' }}</text>
+          </view>
+          <view class="gloss-row">
+            <text class="tag req">必填</text>
+            <text class="gloss-text">这一格不能空着</text>
+          </view>
+          <view class="gloss-row">
+            <text class="tag uni">唯一</text>
+            <text class="gloss-text">同样的内容只能出现一次</text>
+          </view>
+          <view class="gloss-row">
+            <text class="tag req">必填</text>
+            <text class="tag uni">唯一</text>
+            <text class="gloss-text">两个都勾 = 既不能空也不能重复，适合当主键</text>
+          </view>
+
+          <view v-if="showDetail" class="detail">
+            <text class="detail-line">· 必填扫到空单元格就算问题，会记下第几行第几列。</text>
+            <text class="detail-line">· 唯一会保留第一次出现的值，后面的重复行都会被标出来。</text>
+            <text class="detail-line">· 「阻止」整批不导入；「仅提示」照样导入，问题行列成清单。</text>
+            <RuleFlow />
+            <button class="collapse" @click="toggleDetail">收起详细说明</button>
+          </view>
+        </view>
+
+        <view class="card">
+          <view class="card-head">
+            <text class="section">校验规则</text>
+            <text class="meta">共 {{ rules.length }} 条</text>
+          </view>
+
+          <view v-for="r in rules" :key="r.id.toString()" class="rule-item">
+            <view class="rule-top">
+              <text class="rule-name">{{ r.column }}</text>
+              <text v-if="r.required" class="tag req">必填</text>
+              <text v-if="r.unique" class="tag uni">唯一</text>
+              <text :class="r.action == 'block' ? 'mode block' : 'mode warn'">{{ r.action == 'block' ? '阻止导入' : '仅提示' }}</text>
+            </view>
+            <view class="rule-actions">
+              <button class="mini" @click="openSheet(r.id)">字段</button>
+              <button class="mini" @click="openSheet(r.id)">规则</button>
+              <button class="mini" @click="openSheet(r.id)">处理</button>
+              <button class="mini danger" @click="removeRule(r.id)">删除</button>
+            </view>
+          </view>
+          <text v-if="rules.length == 0" class="meta">还没有规则。</text>
+
+          <text v-if="message.length > 0" class="error">{{ message }}</text>
+        </view>
+
+        <view v-if="!dockFixed" class="dock">
+          <button class="dock-btn ghost" @click="openSheet(0)">添加规则</button>
+          <button class="dock-btn primary" @click="saveRules">保存规则</button>
+        </view>
+        <view v-if="dockFixed" class="dock-spacer"></view>
+      </view>
+    </scroll-view>
+
+    <view v-if="dockFixed" class="dock fixed">
+      <button class="dock-btn ghost" @click="openSheet(0)">添加规则</button>
+      <button class="dock-btn primary" @click="saveRules">保存规则</button>
+    </view>
+
+  </view>
+</template>
+
+<script lang="uts">
+import { getState, setState } from '../../core/session.uts'
+import type { AppState, ImportRuleAction } from '../../core/store.uts'
+import { setImportRules } from '../../core/store.uts'
+import {
+  applyRuleDraft,
+  flattenImportRuleRows,
+  groupImportRules,
+  nextRuleRowId,
+  removeImportRuleRow
+} from '../../core/import-rule-rows.uts'
+import type { ImportRuleDraft, ImportRuleRow } from '../../core/import-rule-rows.uts'
+import { loadState, nowStamp, saveState } from '../../platform/persist.uts'
+import RuleFlow from '../../components/RuleFlow.uvue'
+
+export default {
+  components: { RuleFlow },
+  data() {
+    return {
+      columns: [] as string[],
+      rules: [] as ImportRuleRow[],
+      nextId: 1,
+      showDetail: false,
+      dockFixed: false,
+      message: ''
+    }
+  },
+  onLoad() {
+    this.reload()
+  },
+  onShow() {
+    this.consumeEditResult()
+  },
+  methods: {
+    async reload() {
+      try {
+        await loadState()
+      } catch (error) {
+        console.log('读取本地状态失败：' + error.toString())
+      }
+      const state: AppState = getState()
+      this.columns = state.columns
+      this.rules = groupImportRules(state.settings.importRules, state.columns)
+      this.nextId = nextRuleRowId(this.rules)
+      this.syncDock()
+    },
+    syncDock() {
+      this.dockFixed = this.rules.length >= 5
+    },
+    toggleDetail() {
+      this.showDetail = !this.showDetail
+    },
+    openSheet(id: number) {
+      this.message = ''
+      let column = ''
+      let required = true
+      let unique = false
+      let action: ImportRuleAction = 'block'
+      if (id == 0) {
+        column = this.columns.length > 0 ? this.columns[0] : ''
+      } else {
+        let row: ImportRuleRow | null = null
+        for (let i = 0; i < this.rules.length; i++) {
+          if (this.rules[i].id == id) {
+            row = this.rules[i]
+            break
+          }
+        }
+        if (row == null) {
+          return
+        }
+        column = row.column
+        required = row.required
+        unique = row.unique
+        action = row.action
+      }
+      uni.setStorageSync('rule_edit_id', id.toString())
+      uni.setStorageSync('rule_edit_column', column)
+      uni.setStorageSync('rule_edit_required', required ? '1' : '0')
+      uni.setStorageSync('rule_edit_unique', unique ? '1' : '0')
+      uni.setStorageSync('rule_edit_action', action)
+      uni.navigateTo({ url: '/pages/rule-edit/rule-edit' })
+    },
+    consumeEditResult() {
+      let done = ''
+      try {
+        const value = uni.getStorageSync('rule_edit_done')
+        if (value != null) {
+          done = value.toString()
+        }
+      } catch (error) {
+        done = ''
+      }
+      if (done != '1') {
+        return
+      }
+      let id = 0
+      let column = ''
+      let required = false
+      let unique = false
+      let action: ImportRuleAction = 'block'
+      try {
+        const rawId = uni.getStorageSync('rule_edit_id')
+        if (rawId != null) {
+          id = parseInt(rawId.toString())
+        }
+        const rawColumn = uni.getStorageSync('rule_edit_column')
+        if (rawColumn != null) {
+          column = rawColumn.toString()
+        }
+        const rawRequired = uni.getStorageSync('rule_edit_required')
+        required = rawRequired != null && rawRequired.toString() == '1'
+        const rawUnique = uni.getStorageSync('rule_edit_unique')
+        unique = rawUnique != null && rawUnique.toString() == '1'
+        const rawAction = uni.getStorageSync('rule_edit_action')
+        if (rawAction != null && rawAction.toString() == 'warn') {
+          action = 'warn'
+        }
+      } catch (error) {
+        column = ''
+      }
+      uni.removeStorageSync('rule_edit_done')
+      if (column.length == 0) {
+        return
+      }
+      const draft: ImportRuleDraft = { id, column, required, unique, action }
+      const update = applyRuleDraft(this.rules, this.nextId, draft)
+      this.rules = update.rows
+      this.nextId = update.nextId
+      this.message = ''
+      this.syncDock()
+    },
+    removeRule(id: number) {
+      this.rules = removeImportRuleRow(this.rules, id)
+      this.syncDock()
+    },
+    async saveRules() {
+      const built = flattenImportRuleRows(this.rules)
+      if (built.length == 0) {
+        this.message = '至少保留一条有效规则'
+        return
+      }
+      const next: AppState = setImportRules(getState(), built, nowStamp())
+      setState(next)
+      await saveState(next)
+      uni.showToast({ title: '规则已保存', icon: 'success' })
+      uni.navigateBack({})
+    }
+  }
+}
+</script>
+
+<style>
+.page-root {
+  flex: 1;
+}
+.page {
+  padding: 16px;
+  background-color: #f4f5f7;
+}
+.title {
+  font-size: 22px;
+  font-weight: bold;
+  color: #101b2d;
+}
+.hint {
+  margin-top: 6px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: #7a8798;
+}
+.card {
+  padding: 14px;
+  margin-bottom: 12px;
+  background-color: #ffffff;
+  border-radius: 14px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #e3e6eb;
+}
+.card-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.section {
+  font-size: 16px;
+  font-weight: bold;
+  color: #17243a;
+}
+.link {
+  font-size: 12px;
+  color: #2f6bff;
+  font-weight: bold;
+}
+.meta {
+  font-size: 12px;
+  color: #7a8798;
+}
+.gloss-row {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.gloss-text {
+  margin-left: 6px;
+  font-size: 13px;
+  color: #33425a;
+}
+.tag {
+  padding: 2px 7px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: bold;
+  margin-right: 4px;
+}
+.tag.req {
+  background-color: #e8f0ff;
+  color: #1557c0;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #bcd4ff;
+}
+.tag.uni {
+  background-color: #eef1f5;
+  color: #44546a;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #d7dee8;
+}
+.detail {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top-width: 1px;
+  border-top-style: dashed;
+  border-top-color: #e3e9f3;
+}
+.detail-line {
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #5a6779;
+}
+.collapse {
+  margin-top: 10px;
+  height: 38px;
+  background-color: #ffffff;
+  color: #48607f;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #dbe6f6;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.rule-item {
+  margin-top: 10px;
+  padding: 10px;
+  background-color: #f7faff;
+  border-radius: 12px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #dbe6f7;
+}
+.rule-top {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rule-name {
+  font-size: 15px;
+  font-weight: bold;
+  color: #153a75;
+  margin-right: 6px;
+}
+.mode {
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: bold;
+}
+.mode.block {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+.mode.warn {
+  background-color: #fff4e0;
+  color: #9a5b00;
+}
+.rule-actions {
+  flex-direction: row;
+  margin-top: 8px;
+}
+.mini {
+  flex: 1;
+  height: 34px;
+  margin-right: 6px;
+  background-color: #ffffff;
+  color: #48607f;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #dbe6f6;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.mini:last-child {
+  margin-right: 0;
+}
+.mini.danger {
+  color: #d9363e;
+  border-color: #f1aeb2;
+  background-color: #fff5f5;
+}
+.error {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #d9363e;
+}
+.dock {
+  flex-direction: row;
+  margin-top: 4px;
+}
+.dock.fixed {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 10px 16px 16px;
+  background-color: #f4f5f7;
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: #e3e6eb;
+  z-index: 10;
+}
+.dock-spacer {
+  height: 76px;
+}
+.dock-btn {
+  flex: 1;
+  height: 42px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: bold;
+  margin-right: 8px;
+}
+.dock-btn:last-child {
+  margin-right: 0;
+}
+.dock-btn.ghost {
+  background-color: #ffffff;
+  color: #2f6bff;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #bcd4ff;
+}
+.dock-btn.primary {
+  background-color: #2f6bff;
+  color: #ffffff;
+}
+.sheet-mask {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background-color: rgba(15, 23, 42, 0.38);
+  z-index: 50;
+}
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  height: 82%;
+  background-color: #ffffff;
+  border-top-left-radius: 18px;
+  border-top-right-radius: 18px;
+  padding: 14px 16px 0;
+  flex-direction: column;
+}
+.sheet-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.sheet-title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #101b2d;
+}
+.sheet-close {
+  font-size: 24px;
+  color: #7a8798;
+  padding: 0 6px;
+}
+.sheet-body {
+  flex: 1;
+  margin-top: 8px;
+}
+.field-scroll {
+  margin-bottom: 4px;
+}
+.sheet-label {
+  margin-top: 12px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: bold;
+  color: #33425a;
+}
+.sheet-tip {
+  margin-bottom: 6px;
+  font-size: 10px;
+  color: #8a97a8;
+}
+.pick {
+  width: 100%;
+  height: auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 10px;
+  margin-bottom: 6px;
+  border-radius: 9px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #e3e9f3;
+  background-color: #ffffff;
+}
+.pick.active {
+  border-color: #2f6bff;
+  background-color: #eef4ff;
+}
+.pick-text {
+  font-size: 14px;
+  color: #1f2d44;
+}
+.pick-check {
+  font-size: 16px;
+  color: #2f6bff;
+  font-weight: bold;
+}
+.check-row {
+  width: 100%;
+  height: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10px;
+  margin-bottom: 6px;
+  border-radius: 9px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #e3e9f3;
+  background-color: #ffffff;
+}
+.check-row.active {
+  border-color: #2f6bff;
+  background-color: #eef4ff;
+}
+.check-title {
+  font-size: 14px;
+  font-weight: bold;
+  color: #1f2d44;
+}
+.check-desc {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #7a8798;
+}
+.action-row {
+  flex-direction: row;
+}
+.action-card {
+  flex: 1;
+  height: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 11px;
+  margin-right: 8px;
+  border-radius: 10px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #e3e9f3;
+  background-color: #ffffff;
+}
+.action-card:last-child {
+  margin-right: 0;
+}
+.action-card.active.block {
+  border-color: #d9363e;
+  background-color: #fff5f5;
+}
+.action-card.active.warn {
+  border-color: #1f9d55;
+  background-color: #f4fbf6;
+}
+.action-title {
+  font-size: 14px;
+  font-weight: bold;
+  color: #1f2d44;
+}
+.action-desc {
+  margin-top: 3px;
+  font-size: 10px;
+  color: #7a8798;
+}
+.sheet-foot {
+  flex-direction: row;
+  padding: 10px 0 16px;
+}
+</style>

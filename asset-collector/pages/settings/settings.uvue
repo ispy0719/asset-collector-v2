@@ -327,6 +327,8 @@ export default {
           '无法盘点 ' + plan.excludedRows.length.toString() + ' 行'
       }
       this.planSummary = '覆盖情况：' + parts
+      // 有主键就展示审查区，重启后由 reload -> refreshDerived 恢复可见。
+      this.showAudit = true
       // 审查结果由 core 算出，这里只转成页面要显示的文案；行数不截断。
       this.auditSummaryLines = buildPrimaryKeySummaryLines(plan)
       const rows: AuditProblemRowView[] = []

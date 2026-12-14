@@ -32,4 +32,20 @@ describe('settings audit UI', () => {
     expect(source).toContain('this.auditDismissed = true')
     expect(source).toContain('this.showAudit = !this.auditDismissed')
   })
+
+  it('exposes an explicit save button before the audit block', () => {
+    // 主键增删、调序本来就即时落盘，但页面上没有任何“已保存”的痕迹，
+    // 用户配完主键会以为没生效、到处找保存按钮。按钮必须在审查区之前：
+    // 审查区可能列出几百行问题行，放它后面等于被顶到页面最底部。
+    const saveAt = source.indexOf('保存主键设置')
+    expect(saveAt).toBeGreaterThan(0)
+    expect(saveAt).toBeLessThan(source.indexOf('class="audit-box"'))
+    expect(source).toContain('@click="saveKeys"')
+    // 显式保存要真的重写本地状态并刷新审查，不能只弹个 toast。
+    expect(source).toContain('async saveKeys()')
+    expect(source).toContain('await this.persistKeys()')
+    // 自动保存也要回写状态文案，否则改完还是看不出存没存。
+    expect(source).toContain("this.keysStatus = '已自动保存 '")
+    expect(cssBlock('.key-save')).not.toBe('')
+  })
 })

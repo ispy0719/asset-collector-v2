@@ -51,6 +51,15 @@
           </view>
           <text v-if="planSummary.length > 0" class="meta">{{ planSummary }}</text>
 
+          <!-- 保存入口：增删、调序其实已经即时落盘，但没有按钮时用户配完主键
+               找不到“保存”，会以为没生效。按钮放在审查区之前 —— 审查区可能有几百行，
+               放它下面等于被顶到页面最底部。 -->
+          <view class="key-save">
+            <button class="primary" :disabled="keysSaving" @click="saveKeys">{{ keysSaving ? '保存中…' : '保存主键设置' }}</button>
+            <text v-if="keysStatus.length > 0" class="key-saved">{{ keysStatus }}</text>
+            <text class="key-save-hint">增删和调序已即时写入本机；点按钮会再存一次并刷新下面审查结果。</text>
+          </view>
+
           <!-- 主键审查结果：摘要固定六行；问题行全部渲染，内层横向 scroll-view 自己滚。 -->
           <view v-if="showAudit && auditSummaryLines.length > 0" class="audit-box">
             <text v-for="line in auditSummaryLines" :key="line" class="audit-line">{{ line }}</text>
@@ -158,6 +167,8 @@ export default {
       qrDetectMessage: '',
       availableFields: [] as string[],
       planSummary: '',
+      keysSaving: false,
+      keysStatus: '',
       showAudit: false,
       auditDismissed: false,
       auditNotice: '',
@@ -593,6 +604,24 @@ export default {
       await saveState(next)
       this.needsPrimaryMapping = this.computeNeedsMapping(next, this.primaryKeyFields)
       this.refreshDerived(next)
+      // 自动保存也要给反馈，否则用户不知道改完到底存没存。
+      this.keysStatus = '已自动保存 ' + next.settings.primaryKeyFields.length.toString() + ' 个主键'
+    },
+    /** 显式保存：重写一次本地状态并刷新审查，给“已保存”的确定反馈。 */
+    async saveKeys() {
+      if (this.keysSaving) {
+        return
+      }
+      this.keysSaving = true
+      try {
+        await this.persistKeys()
+        this.keysStatus = '已保存 ' + this.primaryKeyFields.length.toString() + ' 个主键'
+        uni.showToast({ title: '主键已保存', icon: 'success' })
+      } catch (caught) {
+        this.keysStatus = '保存失败：' + caught.toString()
+      } finally {
+        this.keysSaving = false
+      }
     }
   }
 }
@@ -765,6 +794,21 @@ export default {
 }
 .picker-empty {
   padding: 12px;
+}
+/* 保存入口：按钮 + 保存状态 + 一句说明为什么没有“未保存”状态。 */
+.key-save {
+  margin-top: 12px;
+}
+.key-saved {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #1f9d55;
+}
+.key-save-hint {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #8a9099;
+  line-height: 16px;
 }
 /* 审查区：问题行随页面原生滚动全部展示，不用嵌套 scroll-view（真机手势会被外层抢走）。 */
 .audit-box {

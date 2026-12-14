@@ -11,6 +11,44 @@ export type PrimaryKeyPlan = {
   rows: PrimaryKeyPlanRow[]
   excludedRows: number[]
   coveredCounts: number[]
+  // 以下为审查结果；原 rows / excludedRows / coveredCounts 保持兼容
+  totalRows: number
+  perKey: PrimaryKeyFieldAudit[]
+  problemRows: PrimaryKeyProblemRow[]
+  summary: PrimaryKeyAuditSummary
+}
+
+export type PrimaryKeyIssueType = 'empty' | 'duplicate'
+export type PrimaryKeyIssue = {
+  field: string
+  type: PrimaryKeyIssueType
+  value: string
+}
+export type PrimaryKeyProblemRow = {
+  importRow: number
+  issues: PrimaryKeyIssue[]
+}
+export type PrimaryKeyDuplicateGroup = {
+  value: string
+  rows: number[]
+}
+export type PrimaryKeyFieldAudit = {
+  field: string
+  totalRows: number
+  /** scopeRows 是前序主键都不可用、才会检查这个主键的行数。 */
+  scopeRows: number
+  emptyRows: number[]
+  duplicateGroups: PrimaryKeyDuplicateGroup[]
+  usableRows: number
+  unavailableRows: number
+}
+export type PrimaryKeyAuditSummary = {
+  totalRows: number
+  firstKeyAvailable: number
+  firstKeyEmpty: number
+  firstKeyDuplicate: number
+  needSecondKey: number
+  allUnusable: number
 }
 
 function fieldValueOf(asset: ImportedAsset, field: string): string {
@@ -73,5 +111,115 @@ export function buildPrimaryKeyPlan(assets: ImportedAsset[], fields: string[]): 
       coveredCounts[keyIndex] += 1
     }
   }
-  return { fields, rows, excludedRows, coveredCounts } as PrimaryKeyPlan
+  // 逐主键审查作用域：某行只有在前面的主键都不可用时，才进入后续主键的审查。
+  const scopeIndices: number[][] = []
+  for (let f: number = 0; f < fields.length; f++) {
+    scopeIndices.push([] as number[])
+  }
+  for (let i: number = 0; i < rows.length; i++) {
+    const chosen: number = rows[i].keyIndex
+    for (let f: number = 0; f < fields.length; f++) {
+      if (chosen < 0 || f <= chosen) {
+        scopeIndices[f].push(i)
+      }
+    }
+  }
+
+  const perKey: PrimaryKeyFieldAudit[] = []
+  for (let f: number = 0; f < fields.length; f++) {
+    const indices: number[] = scopeIndices[f]
+    const values: string[] = []
+    const rowsByValue: number[][] = []
+    const emptyRows: number[] = []
+    for (let s: number = 0; s < indices.length; s++) {
+      const asset = assets[indices[s]]
+      const value: string = fieldValueOf(asset, fields[f])
+      if (value.length == 0) {
+        emptyRows.push(asset.importRow)
+        continue
+      }
+      let at: number = values.indexOf(value)
+      if (at < 0) {
+        values.push(value)
+        rowsByValue.push([] as number[])
+        at = values.length - 1
+      }
+      rowsByValue[at].push(asset.importRow)
+    }
+    const duplicateGroups: PrimaryKeyDuplicateGroup[] = []
+    let usableRows: number = 0
+    for (let v: number = 0; v < values.length; v++) {
+      // 重复口径沿用全表计数，和上面的逐行兜底保持一致；这里只限定“哪些行需要展示”。
+      const totalCount: number | null = counts[f][values[v]]
+      if (totalCount != null && totalCount > 1) {
+        duplicateGroups.push({ value: values[v], rows: rowsByValue[v] } as PrimaryKeyDuplicateGroup)
+      } else if (totalCount == 1) {
+        usableRows += 1
+      }
+    }
+    perKey.push({
+      field: fields[f],
+      totalRows: assets.length,
+      scopeRows: indices.length,
+      emptyRows,
+      duplicateGroups,
+      usableRows,
+      unavailableRows: indices.length - usableRows
+    } as PrimaryKeyFieldAudit)
+  }
+
+  // 问题按行聚合：一行一条，列出该行实际遇到的全部空值/重复问题。
+  const problemRows: PrimaryKeyProblemRow[] = []
+  for (let i: number = 0; i < assets.length; i++) {
+    const chosen: number = rows[i].keyIndex
+    const lastField: number = chosen < 0 ? fields.length - 1 : chosen
+    const issues: PrimaryKeyIssue[] = []
+    for (let f: number = 0; f <= lastField; f++) {
+      const value: string = fieldValueOf(assets[i], fields[f])
+      if (value.length == 0) {
+        issues.push({ field: fields[f], type: 'empty', value: '' } as PrimaryKeyIssue)
+        continue
+      }
+      const totalCount: number | null = counts[f][value]
+      if (totalCount != null && totalCount > 1) {
+        issues.push({ field: fields[f], type: 'duplicate', value } as PrimaryKeyIssue)
+      }
+    }
+    if (issues.length > 0) {
+      problemRows.push({ importRow: assets[i].importRow, issues } as PrimaryKeyProblemRow)
+    }
+  }
+
+  let firstKeyAvailable: number = 0
+  let firstKeyDuplicate: number = 0
+  if (perKey.length > 0) {
+    for (let i: number = 0; i < assets.length; i++) {
+      if (rows[i].keyIndex == 0) {
+        firstKeyAvailable += 1
+      }
+    }
+    const groups: PrimaryKeyDuplicateGroup[] = perKey[0].duplicateGroups
+    for (let g: number = 0; g < groups.length; g++) {
+      firstKeyDuplicate += groups[g].rows.length
+    }
+  }
+  const summary: PrimaryKeyAuditSummary = {
+    totalRows: assets.length,
+    firstKeyAvailable,
+    firstKeyEmpty: perKey.length > 0 ? perKey[0].emptyRows.length : 0,
+    firstKeyDuplicate,
+    needSecondKey: fields.length > 0 ? assets.length - firstKeyAvailable : 0,
+    allUnusable: excludedRows.length
+  } as PrimaryKeyAuditSummary
+
+  return {
+    fields,
+    rows,
+    excludedRows,
+    coveredCounts,
+    totalRows: assets.length,
+    perKey,
+    problemRows,
+    summary
+  } as PrimaryKeyPlan
 }

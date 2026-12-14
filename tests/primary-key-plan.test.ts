@@ -60,4 +60,108 @@ describe('buildPrimaryKeyPlan', () => {
     const plan = buildPrimaryKeyPlan(assets, ['资产编号', '财政编号'])
     expect(plan.rows.map(r => r.keyIndex)).toEqual([1, 1])
   })
+
+  it('counts empty values', () => {
+    const assets = [
+      asset(2, { 资产编号: '', 财政编号: 'F1' }),
+      asset(3, { 资产编号: 'A', 财政编号: 'F2' })
+    ]
+    const plan = buildPrimaryKeyPlan(assets, ['资产编号'])
+    expect(plan.totalRows).toBe(2)
+    expect(plan.perKey[0].emptyRows).toEqual([2])
+    expect(plan.perKey[0].usableRows).toBe(1)
+    expect(plan.perKey[0].unavailableRows).toBe(1)
+    expect(plan.summary.firstKeyEmpty).toBe(1)
+  })
+
+  it('only spaces counts as empty', () => {
+    const assets = [asset(2, { 资产编号: '   ', 财政编号: 'F1' })]
+    const plan = buildPrimaryKeyPlan(assets, ['资产编号'])
+    expect(plan.perKey[0].emptyRows).toEqual([2])
+    expect(plan.summary.firstKeyEmpty).toBe(1)
+  })
+
+  it('groups duplicate rows', () => {
+    const assets = [
+      asset(2, { 资产编号: 'A', 财政编号: 'F1' }),
+      asset(3, { 资产编号: 'A', 财政编号: 'F2' }),
+      asset(4, { 资产编号: 'B', 财政编号: 'F3' })
+    ]
+    const plan = buildPrimaryKeyPlan(assets, ['资产编号'])
+    expect(plan.perKey[0].duplicateGroups).toEqual([{ value: 'A', rows: [2, 3] }])
+    expect(plan.summary.firstKeyDuplicate).toBe(2)
+  })
+
+  it('duplicates after trimming', () => {
+    const assets = [
+      asset(2, { 资产编号: 'A ', 财政编号: 'F1' }),
+      asset(3, { 资产编号: ' A', 财政编号: 'F2' })
+    ]
+    const plan = buildPrimaryKeyPlan(assets, ['资产编号'])
+    expect(plan.perKey[0].duplicateGroups).toEqual([{ value: 'A', rows: [2, 3] }])
+  })
+
+  it('case differences are not duplicates', () => {
+    const assets = [
+      asset(2, { 资产编号: 'A', 财政编号: 'F1' }),
+      asset(3, { 资产编号: 'a', 财政编号: 'F2' })
+    ]
+    const plan = buildPrimaryKeyPlan(assets, ['资产编号'])
+    expect(plan.perKey[0].duplicateGroups).toEqual([])
+    expect(plan.perKey[0].usableRows).toBe(2)
+  })
+
+  it('multi-key fallback per row', () => {
+    const assets = [
+      asset(2, { 资产编号: 'A', 财政编号: 'F1' }),
+      asset(3, { 资产编号: 'A', 财政编号: 'F2' })
+    ]
+    const plan = buildPrimaryKeyPlan(assets, ['资产编号', '财政编号'])
+    expect(plan.rows.map(r => r.keyIndex)).toEqual([1, 1])
+    expect(plan.summary.needSecondKey).toBe(2)
+    expect(plan.perKey[1].scopeRows).toBe(2)
+  })
+
+  it('second key only audits problem rows', () => {
+    const assets = [
+      asset(2, { 资产编号: 'A', 财政编号: 'F1' }),
+      asset(3, { 资产编号: 'A', 财政编号: 'F1' }),
+      asset(4, { 资产编号: 'B', 财政编号: 'F2' })
+    ]
+    const plan = buildPrimaryKeyPlan(assets, ['资产编号', '财政编号'])
+    expect(plan.perKey[1].scopeRows).toBe(2)
+    expect(plan.perKey[1].duplicateGroups).toEqual([{ value: 'F1', rows: [2, 3] }])
+  })
+
+  it('all keys unavailable', () => {
+    const assets = [
+      asset(2, { 资产编号: 'A', 财政编号: '' }),
+      asset(3, { 资产编号: 'A', 财政编号: '' })
+    ]
+    const plan = buildPrimaryKeyPlan(assets, ['资产编号', '财政编号'])
+    expect(plan.excludedRows).toEqual([2, 3])
+    expect(plan.summary.allUnusable).toBe(2)
+  })
+
+  it('aggregates issues by row', () => {
+    const assets = [
+      asset(2, { 资产编号: '', 财政编号: 'F1' }),
+      asset(3, { 资产编号: 'B', 财政编号: 'F1' }),
+      asset(4, { 资产编号: 'B', 财政编号: 'F2' })
+    ]
+    const plan = buildPrimaryKeyPlan(assets, ['资产编号', '财政编号'])
+    expect(plan.problemRows).toEqual([
+      { importRow: 2, issues: [
+        { field: '资产编号', type: 'empty', value: '' },
+        { field: '财政编号', type: 'duplicate', value: 'F1' }
+      ] },
+      { importRow: 3, issues: [
+        { field: '资产编号', type: 'duplicate', value: 'B' },
+        { field: '财政编号', type: 'duplicate', value: 'F1' }
+      ] },
+      { importRow: 4, issues: [
+        { field: '资产编号', type: 'duplicate', value: 'B' }
+      ] }
+    ])
+  })
 })

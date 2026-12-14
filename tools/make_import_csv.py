@@ -24,7 +24,7 @@ import hashlib
 import sys
 from pathlib import Path
 
-# 与 asset-collector/core/importer.uts 对齐：22 列标准顺序（用户原始台账的真实表头）。
+# 与 asset-collector-v2/core/importer.uts 对齐：22 列标准顺序（用户原始台账的真实表头）。
 CANONICAL_COLUMNS = [
     "归属",
     "资产分类代码",

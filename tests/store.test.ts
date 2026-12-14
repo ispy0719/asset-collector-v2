@@ -15,8 +15,8 @@ import {
   setRecordCollectedAt,
   setRecordRemark,
   setRecordRemarkWithChange
-} from '../asset-collector/core/store.uts'
-import type { AppState, FieldChange } from '../asset-collector/core/store.uts'
+} from '../asset-collector-v2/core/store.uts'
+import type { AppState, FieldChange } from '../asset-collector-v2/core/store.uts'
 
 const change: FieldChange = {
   importRow: 2,

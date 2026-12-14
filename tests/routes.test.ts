@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const pagesJson = JSON.parse(readFileSync('asset-collector/pages.json', 'utf8'))
+const pagesJson = JSON.parse(readFileSync('asset-collector-v2/pages.json', 'utf8'))
 const paths: string[] = pagesJson.pages.map((p: { path: string }) => p.path)
 
 describe('app routes', () => {

@@ -5,9 +5,9 @@ import {
   buildOutsideCsv,
   buildRelationsCsv,
   buildUpdatedCsv
-} from '../asset-collector/core/csv-export.uts'
-import { CANONICAL_COLUMNS, KNOWN_COLUMNS } from '../asset-collector/core/importer.uts'
-import type { AppState } from '../asset-collector/core/store.uts'
+} from '../asset-collector-v2/core/csv-export.uts'
+import { CANONICAL_COLUMNS, KNOWN_COLUMNS } from '../asset-collector-v2/core/importer.uts'
+import type { AppState } from '../asset-collector-v2/core/store.uts'
 
 const state: AppState = {
   schemaVersion: 1,

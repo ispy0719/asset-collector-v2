@@ -7,9 +7,9 @@ import {
   locateHeaderRow,
   parseSheetFile,
   sniffFormat
-} from '../asset-collector/core/sheet-import.uts'
-import { buildImport } from '../asset-collector/core/importer.uts'
-import type { CsvTable } from '../asset-collector/core/types.uts'
+} from '../asset-collector-v2/core/sheet-import.uts'
+import { buildImport } from '../asset-collector-v2/core/importer.uts'
+import type { CsvTable } from '../asset-collector-v2/core/types.uts'
 
 const fixture = (name: string): Uint8Array =>
   new Uint8Array(readFileSync(join(__dirname, 'fixtures', 'sheets', name)))

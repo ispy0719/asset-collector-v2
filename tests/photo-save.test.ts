@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { savePickedPhotos } from '../asset-collector/core/photo-save.uts'
-import type { FileGateway } from '../asset-collector/core/platform.uts'
+import { savePickedPhotos } from '../asset-collector-v2/core/photo-save.uts'
+import type { FileGateway } from '../asset-collector-v2/core/platform.uts'
 
 /**
  * 只实现 photo-save 用到的方法，其余按接口补空实现。

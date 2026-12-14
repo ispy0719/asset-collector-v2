@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { filterRecords, validateCollectorId } from '../asset-collector/core/records-view.uts'
-import type { RecordRow } from '../asset-collector/core/view-models.uts'
+import { filterRecords, validateCollectorId } from '../asset-collector-v2/core/records-view.uts'
+import type { RecordRow } from '../asset-collector-v2/core/view-models.uts'
 
 const rows: RecordRow[] = [
   { importRow: 2, code: 'A', assetCode: 'ZC-1', photoCount: 2, changeCount: 0, collectedAt: '2026-12-08T10:00:00+08:00' },

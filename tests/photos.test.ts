@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextPhotoName, photoExtension, sanitizeFilePart } from '../asset-collector/core/photos.uts'
+import { nextPhotoName, photoExtension, sanitizeFilePart } from '../asset-collector-v2/core/photos.uts'
 
 describe('sanitizeFilePart', () => {
   it('removes windows-illegal characters', () => {

@@ -8,9 +8,9 @@ import {
   resetSession,
   serializeState,
   setState
-} from '../asset-collector/core/session.uts'
-import { createEmptyState, setCollectorId } from '../asset-collector/core/store.uts'
-import { CANONICAL_COLUMNS } from '../asset-collector/core/importer.uts'
+} from '../asset-collector-v2/core/session.uts'
+import { createEmptyState, setCollectorId } from '../asset-collector-v2/core/store.uts'
+import { CANONICAL_COLUMNS } from '../asset-collector-v2/core/importer.uts'
 
 beforeEach(() => {
   resetSession()

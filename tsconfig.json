@@ -13,5 +13,5 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["vitest/globals"]
   },
-  "include": ["asset-collector/**/*.uts", "asset-collector/**/*.ts", "tests/**/*.ts", "vitest.config.ts"]
+  "include": ["asset-collector-v2/**/*.uts", "asset-collector-v2/**/*.ts", "tests/**/*.ts", "vitest.config.ts"]
 }

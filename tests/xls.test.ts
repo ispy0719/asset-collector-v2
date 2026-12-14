@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { decodeRk, parseXls, readOleStream } from '../asset-collector/core/xls.uts'
+import { decodeRk, parseXls, readOleStream } from '../asset-collector-v2/core/xls.uts'
 
 const fixture = (name: string): Uint8Array =>
   new Uint8Array(readFileSync(join(__dirname, 'fixtures', 'sheets', name)))

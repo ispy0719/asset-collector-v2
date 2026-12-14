@@ -37,7 +37,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_DIR = ROOT / "asset-collector"
+APP_DIR = ROOT / "asset-collector-v2"
 
 # 输出重定向到日志文件时 Python 是块缓冲的：进程中途被杀，缓冲区里的进度全丢，
 # 日志只剩空文件，看起来像「脚本根本没跑」。逐行刷新才留得住死在哪一步。

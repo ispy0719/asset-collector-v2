@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { parseXlsx, columnIndexFromRef } from '../asset-collector/core/xlsx.uts'
-import { excelSerialToText, isDateFormatCode } from '../asset-collector/core/text.uts'
+import { parseXlsx, columnIndexFromRef } from '../asset-collector-v2/core/xlsx.uts'
+import { excelSerialToText, isDateFormatCode } from '../asset-collector-v2/core/text.uts'
 
 const fixture = (name: string): Uint8Array =>
   new Uint8Array(readFileSync(join(__dirname, 'fixtures', 'sheets', name)))

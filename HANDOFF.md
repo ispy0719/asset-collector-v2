@@ -51,8 +51,8 @@
 - 成因：两个包各自携带了完整变更历史，`export_merge_excel.py:716` 直接拼接
 
 **③ 两处小缺陷位置**
-- 文件名：`asset-collector/pages/import/import.uvue` 只在安卓分支（`:219` `pickWithSaf` 回调）用 `pickedName`；鸿蒙走 `uni.chooseFile`，`fileName` 回退到 `:193` 的 `baseName(used)`，而鸿蒙 `tempFilePaths` 末段就是 file id（形如 `…/1043/1000000493`）。`res.tempFiles[0].name` 本来可用但没取。
-- 星号：`asset-collector/pages/index/index.uvue:29` 文案里 `**消息里不含 ZIP 文件**` 是字面星号，UVUE 的 `<text>` 渲染不了 Markdown。
+- 文件名：`asset-collector-v2/pages/import/import.uvue` 只在安卓分支（`:219` `pickWithSaf` 回调）用 `pickedName`；鸿蒙走 `uni.chooseFile`，`fileName` 回退到 `:193` 的 `baseName(used)`，而鸿蒙 `tempFilePaths` 末段就是 file id（形如 `…/1043/1000000493`）。`res.tempFiles[0].name` 本来可用但没取。
+- 星号：`asset-collector-v2/pages/index/index.uvue:29` 文案里 `**消息里不含 ZIP 文件**` 是字面星号，UVUE 的 `<text>` 渲染不了 Markdown。
 
 **④ 新发现：362 条资产根本没有编号（数据侧，非工具侧）**
 - 不是空白模板行：有名称、有部门、有规格型号，只是资产编号与财政编号都空，卡片编号是「显示器-1」这类占位

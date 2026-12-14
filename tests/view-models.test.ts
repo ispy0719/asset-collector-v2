@@ -5,11 +5,11 @@ import {
   buildHomeSummary,
   buildPhotoTiles,
   buildRecordRows
-} from '../asset-collector/core/view-models.uts'
-import type { AppState } from '../asset-collector/core/store.uts'
-import { CANONICAL_COLUMNS } from '../asset-collector/core/importer.uts'
-import type { MatchResult } from '../asset-collector/core/matcher.uts'
-import { CANONICAL_COLUMNS } from '../asset-collector/core/importer.uts'
+} from '../asset-collector-v2/core/view-models.uts'
+import type { AppState } from '../asset-collector-v2/core/store.uts'
+import { CANONICAL_COLUMNS } from '../asset-collector-v2/core/importer.uts'
+import type { MatchResult } from '../asset-collector-v2/core/matcher.uts'
+import { CANONICAL_COLUMNS } from '../asset-collector-v2/core/importer.uts'
 
 const state: AppState = {
   schemaVersion: 1,

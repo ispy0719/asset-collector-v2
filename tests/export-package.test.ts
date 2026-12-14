@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { buildExportPackages } from '../asset-collector/core/export-package.uts'
-import type { PhotoFile } from '../asset-collector/core/export-package.uts'
-import type { AppState } from '../asset-collector/core/store.uts'
-import { CANONICAL_COLUMNS } from '../asset-collector/core/importer.uts'
+import { buildExportPackages } from '../asset-collector-v2/core/export-package.uts'
+import type { PhotoFile } from '../asset-collector-v2/core/export-package.uts'
+import type { AppState } from '../asset-collector-v2/core/store.uts'
+import { CANONICAL_COLUMNS } from '../asset-collector-v2/core/importer.uts'
 
 const NOW = '20261208_1200'
 

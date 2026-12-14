@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { CANCEL_PREFIX, isShareCancelled } from '../asset-collector/core/platform.uts'
+import { CANCEL_PREFIX, isShareCancelled } from '../asset-collector-v2/core/platform.uts'
 
 /**
  * 适配层是唯一碰 uni.* 的地方，Node 里没有 uni，就放一个假的上去。
@@ -59,7 +59,7 @@ afterEach(removeUni)
 
 async function importAdapters() {
   // 每次拿到的都是同一模块实例，但 uni 是运行时读的，所以先装假 uni 再 import 也成立
-  return await import('../asset-collector/platform/uni-adapters.uts')
+  return await import('../asset-collector-v2/platform/uni-adapters.uts')
 }
 
 describe('uni 适配层：分享取消', () => {

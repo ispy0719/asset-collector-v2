@@ -627,7 +627,7 @@ def main() -> int:
     here = Path(__file__).resolve().parent.parent
     env = BuildEnv(
         sdk_root=args.sdk_root,
-        project=args.project or (here / "asset-collector"),
+        project=args.project or (here / "asset-collector-v2"),
         out=args.out or (here / "out"),
         jdk=args.jdk,
         android_sdk=args.android_sdk,

@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { createStoreZip, crc32, utf8Decode, utf8Encode } from '../asset-collector/core/zip-store.uts'
-import type { ZipEntry } from '../asset-collector/core/zip-store.uts'
+import { createStoreZip, crc32, utf8Decode, utf8Encode } from '../asset-collector-v2/core/zip-store.uts'
+import type { ZipEntry } from '../asset-collector-v2/core/zip-store.uts'
 
 const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text)
 const TMP = 'tests/.tmp'

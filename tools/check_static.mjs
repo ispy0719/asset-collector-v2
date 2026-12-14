@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { transformSync } from 'esbuild'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const project = join(root, 'asset-collector')
+const project = join(root, 'asset-collector-v2')
 
 // HBuilderX 本地打包会在 unpackage/dist/build/.uvue/ 下生成中间产物，
 // 那些 .uvue 是编译输出（没有 <script> 块），不能当源码检查；node_modules / out 同理。

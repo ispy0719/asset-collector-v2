@@ -8,11 +8,11 @@ import {
   matchWithConfirmation,
   matchWithExclusions,
   matchWithMappings
-} from '../asset-collector/core/matcher.uts'
-import type { MatchConfirmation } from '../asset-collector/core/matcher.uts'
-import { buildPrimaryKeyPlan } from '../asset-collector/core/primary-key-plan.uts'
-import type { ImportedAsset } from '../asset-collector/core/importer.uts'
-import type { PrimaryKeyMapping } from '../asset-collector/core/store.uts'
+} from '../asset-collector-v2/core/matcher.uts'
+import type { MatchConfirmation } from '../asset-collector-v2/core/matcher.uts'
+import { buildPrimaryKeyPlan } from '../asset-collector-v2/core/primary-key-plan.uts'
+import type { ImportedAsset } from '../asset-collector-v2/core/importer.uts'
+import type { PrimaryKeyMapping } from '../asset-collector-v2/core/store.uts'
 
 function asset(importRow: number, code: string, assetCode: string): ImportedAsset {
   return { importRow, code, fields: { 财政编号: code, 资产编号: assetCode } }

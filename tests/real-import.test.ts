@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { parseCsv } from '../asset-collector/core/csv.uts'
-import { buildImport } from '../asset-collector/core/importer.uts'
+import { parseCsv } from '../asset-collector-v2/core/csv.uts'
+import { buildImport } from '../asset-collector-v2/core/importer.uts'
 
 /**
  * 用真实资产表生成的导入文件回归一次 App 端导入路径。

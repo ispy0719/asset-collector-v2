@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 // 1) 嵌套 scroll-view 在真机上纵向手势被外层页面抢走，362 行只能看到 5 行 ——
 //    故审查区不得再有内层 scroll-view，问题行随页面原生滚动全部展示，chip 用 wrap；
 // 2) “返回修正”若被刷新重新打开审查区，用户无法收起。
-const source = readFileSync('asset-collector/pages/settings/settings.uvue', 'utf8')
+const source = readFileSync('asset-collector-v2/pages/settings/settings.uvue', 'utf8')
 
 function cssBlock(selector: string): string {
   const at = source.indexOf(selector + ' {')

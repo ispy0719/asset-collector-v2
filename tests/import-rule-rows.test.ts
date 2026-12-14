@@ -5,9 +5,9 @@ import {
   groupImportRules,
   nextRuleRowId,
   removeImportRuleRow
-} from '../asset-collector/core/import-rule-rows.uts'
-import type { ImportRuleRow } from '../asset-collector/core/import-rule-rows.uts'
-import type { ImportRule } from '../asset-collector/core/store.uts'
+} from '../asset-collector-v2/core/import-rule-rows.uts'
+import type { ImportRuleRow } from '../asset-collector-v2/core/import-rule-rows.uts'
+import type { ImportRule } from '../asset-collector-v2/core/store.uts'
 
 function rule(column: string, type: 'required' | 'unique', action: 'block' | 'warn'): ImportRule {
   return { column, type, action }

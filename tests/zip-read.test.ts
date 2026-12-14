@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { listEntries, readEntry, readEntryText } from '../asset-collector/core/zip-read.uts'
+import { listEntries, readEntry, readEntryText } from '../asset-collector-v2/core/zip-read.uts'
 
 const fixture = (name: string): Uint8Array =>
   new Uint8Array(readFileSync(join(__dirname, 'fixtures', 'sheets', name)))

@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { APP_VERSION } from '../asset-collector/core/version.uts'
+import { APP_VERSION } from '../asset-collector-v2/core/version.uts'
 
 const manifest = JSON.parse(
-  readFileSync(fileURLToPath(new URL('../asset-collector/manifest.json', import.meta.url)), 'utf-8')
+  readFileSync(fileURLToPath(new URL('../asset-collector-v2/manifest.json', import.meta.url)), 'utf-8')
 ) as { versionName: string; versionCode: string }
 
 describe('app version', () => {

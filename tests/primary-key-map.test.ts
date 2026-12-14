@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parsePrimaryKeyMappings } from '../asset-collector/core/primary-key-map.uts'
+import { parsePrimaryKeyMappings } from '../asset-collector-v2/core/primary-key-map.uts'
 
 describe('parsePrimaryKeyMappings', () => {
   it('parses the label tool mapping CSV with BOM', () => {

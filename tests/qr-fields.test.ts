@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { matchQrFieldsToColumns, parseQrFieldLines } from '../asset-collector/core/qr-fields.uts'
-import type { ImportedAsset } from '../asset-collector/core/importer.uts'
+import { matchQrFieldsToColumns, parseQrFieldLines } from '../asset-collector-v2/core/qr-fields.uts'
+import type { ImportedAsset } from '../asset-collector-v2/core/importer.uts'
 
 function asset(row: number, fields: Record<string, string>): ImportedAsset {
   return { importRow: row, code: fields['财政编号'] ?? '', fields }

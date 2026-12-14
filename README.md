@@ -108,7 +108,7 @@ arm64-v8a + armeabi-v7a、自有证书 `out/android/asset-collector.jks`（别�
 ## 目录结构
 
 ```text
-asset-collector/
+asset-collector-v2/
   App.uvue  main.uts  pages.json  manifest.json  uni.scss
   core/        纯逻辑，全部可单测，不直接调用 uni.*
     csv.uts             RFC 4180 解析（BOM、引号逗号、引号换行、CRLF）

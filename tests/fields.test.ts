@@ -5,8 +5,8 @@ import {
   isConflict,
   OPTIONAL_READ_ONLY_FIELDS,
   READ_ONLY_FIELDS
-} from '../asset-collector/core/fields.uts'
-import { CANONICAL_COLUMNS } from '../asset-collector/core/importer.uts'
+} from '../asset-collector-v2/core/fields.uts'
+import { CANONICAL_COLUMNS } from '../asset-collector-v2/core/importer.uts'
 
 describe('field lists', () => {
   it('declares the 13 read-only fields (二维码 is optional now)', () => {

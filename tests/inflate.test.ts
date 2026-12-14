@@ -1,6 +1,6 @@
 import { deflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { inflateRaw } from '../asset-collector/core/inflate.uts'
+import { inflateRaw } from '../asset-collector-v2/core/inflate.uts'
 
 /** 造一份包含中文、数字、重复片段和随机字节的内容，覆盖三种块类型。 */
 function sampleText(): string {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { CANCEL_PREFIX, ensureDir, exportAndShare, exportPackages, isPickCancelled, isShareCancelled } from '../asset-collector/core/platform.uts'
-import type { FileGateway, ShareGateway } from '../asset-collector/core/platform.uts'
-import type { ExportPackage } from '../asset-collector/core/export-package.uts'
+import { CANCEL_PREFIX, ensureDir, exportAndShare, exportPackages, isPickCancelled, isShareCancelled } from '../asset-collector-v2/core/platform.uts'
+import type { FileGateway, ShareGateway } from '../asset-collector-v2/core/platform.uts'
+import type { ExportPackage } from '../asset-collector-v2/core/export-package.uts'
 
 function pkg(name: string): ExportPackage {
   return {

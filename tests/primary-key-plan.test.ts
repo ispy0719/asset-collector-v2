@@ -5,8 +5,8 @@ import {
   buildPrimaryKeyNotice,
   buildPrimaryKeyFieldAudits,
   formatPrimaryKeyIssue
-} from '../asset-collector/core/primary-key-plan.uts'
-import type { ImportedAsset } from '../asset-collector/core/importer.uts'
+} from '../asset-collector-v2/core/primary-key-plan.uts'
+import type { ImportedAsset } from '../asset-collector-v2/core/importer.uts'
 
 function asset(row: number, fields: Record<string, string>): ImportedAsset {
   return { importRow: row, code: fields['财政编号'] ?? '', fields }

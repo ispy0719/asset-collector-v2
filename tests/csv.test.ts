@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { parseCsv, stripBom } from '../asset-collector/core/csv.uts'
+import { parseCsv, stripBom } from '../asset-collector-v2/core/csv.uts'
 
 describe('stripBom', () => {
   it('removes a leading BOM only', () => {

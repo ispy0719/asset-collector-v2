@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { parseCsv } from '../asset-collector/core/csv.uts'
+import { parseCsv } from '../asset-collector-v2/core/csv.uts'
 import {
   buildImport,
   CANONICAL_COLUMNS,
@@ -9,8 +9,8 @@ import {
   OPTIONAL_COLUMNS,
   REQUIRED_COLUMNS,
   resolveColumns
-} from '../asset-collector/core/importer.uts'
-import type { ImportSummary } from '../asset-collector/core/importer.uts'
+} from '../asset-collector-v2/core/importer.uts'
+import type { ImportSummary } from '../asset-collector-v2/core/importer.uts'
 
 let summary: ImportSummary
 

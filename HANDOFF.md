@@ -2,6 +2,7 @@
 
 > **2026-12-14 最新进度请先看：**
 > [`docs/开工思路与进度-2026-12-14.md`](docs/开工思路与进度-2026-12-14.md)
+> 校验流程图设计稿：[`docs/design/import-rules-flow/README.md`](docs/design/import-rules-flow/README.md)
 > 新仓库：https://github.com/ispy0719/asset-collector-v2
 >
 > 下面这份 HANDOFF 停留在 2026-12-10 的文档交付阶段，只作为旧上下文参考；

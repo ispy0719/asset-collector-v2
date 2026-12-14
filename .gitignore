@@ -14,3 +14,7 @@ tests/.tmp/
 .workbuddy/
 .worktrees/
 out/
+
+# 设计稿需要保留可离线打开、可直接预览的构建产物
+!docs/design/import-rules-flow/dist/
+!docs/design/import-rules-flow/dist/**

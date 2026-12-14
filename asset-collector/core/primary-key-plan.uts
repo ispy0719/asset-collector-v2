@@ -237,6 +237,15 @@ export function buildPrimaryKeySummaryLines(plan: PrimaryKeyPlan): string[] {
   ]
 }
 
+/** 不可盘点行必须给出处置提示，而不只是冷冰冰的计数。 */
+export function buildPrimaryKeyNotice(plan: PrimaryKeyPlan): string {
+  if (plan.summary.allUnusable == 0) {
+    return ''
+  }
+  return '仍有 ' + plan.summary.allUnusable.toString() +
+    ' 行无法盘点：请修正数据后重新导入，或继续配置后续主键。'
+}
+
 /** 问题行里的单个 chip 文案；空值不显示值，重复值保留原值。 */
 export function formatPrimaryKeyIssue(issue: PrimaryKeyIssue): string {
   if (issue.type == 'empty') {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildPrimaryKeyPlan,
   buildPrimaryKeySummaryLines,
+  buildPrimaryKeyNotice,
   formatPrimaryKeyIssue
 } from '../asset-collector/core/primary-key-plan.uts'
 import type { ImportedAsset } from '../asset-collector/core/importer.uts'
@@ -190,5 +191,16 @@ describe('主键审查展示文案', () => {
   it('formats empty and duplicate issues as chips', () => {
     expect(formatPrimaryKeyIssue({ field: '资产编号', type: 'empty', value: '' })).toBe('资产编号：空值')
     expect(formatPrimaryKeyIssue({ field: '财政编号', type: 'duplicate', value: 'F1' })).toBe('财政编号：重复 F1')
+  })
+
+  it('warns when some rows cannot be counted', () => {
+    const assets = [
+      asset(2, { 资产编号: 'A', 财政编号: '' }),
+      asset(3, { 资产编号: 'A', 财政编号: '' })
+    ]
+    const plan = buildPrimaryKeyPlan(assets, ['资产编号', '财政编号'])
+    expect(buildPrimaryKeyNotice(plan)).toBe(
+      '仍有 2 行无法盘点：请修正数据后重新导入，或继续配置后续主键。'
+    )
   })
 })

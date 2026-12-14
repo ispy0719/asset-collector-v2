@@ -65,7 +65,9 @@
 <script setup lang="uts">
 import { ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import { matchWithExclusions } from '../../core/matcher.uts'
+import { continueWithNextKey, matchWithConfirmation } from '../../core/matcher.uts'
+import type { MatchConfirmation, MatchOutcome, MatchResult } from '../../core/matcher.uts'
+import type { PrimaryKeyMapping } from '../../core/store.uts'
 import { buildPrimaryKeyPlan } from '../../core/primary-key-plan.uts'
 import type { PrimaryKeyPlan } from '../../core/primary-key-plan.uts'
 import { buildCandidateRows } from '../../core/view-models.uts'
@@ -97,6 +99,85 @@ onLoad((options: OnLoadOptions) => {
  */
 const RESCAN_KEY = 'continuous_rescan'
 
+/** 真正落页面状态的统一出口；弹窗取消/确认后也走这里，避免状态分支漏处理。 */
+function applyMatchResult(result: MatchResult, raw: string) {
+  if (result.code.length == 0) {
+    // 把扫到的原文带出来，现场才知道是码印错了还是扫到了别的码
+    const shown: string = raw.length > 30 ? raw.substring(0, 30) + '…' : raw
+    message.value = '这个二维码里没有可用的财政编号：' + shown
+    return
+  }
+  if (result.kind == 'unique') {
+    const state = getState()
+    // 连续模式：带参数告诉详情页「保存后写重扫标记并自动返回」。
+    if (state.settings.continuousScan) {
+      uni.navigateTo({
+        url: '/pages/asset/asset?importRow=' + result.assets[0].importRow.toString() + '&continuous=1'
+      })
+    } else {
+      uni.navigateTo({ url: '/pages/asset/asset?importRow=' + result.assets[0].importRow.toString() })
+    }
+    return
+  }
+  if (result.kind == 'multiple') {
+    candidates.value = buildCandidateRows(result)
+    return
+  }
+  if (result.kind == 'excluded') {
+    // 命中了主键审查里「全部主键都不可用」的行：本次不能盘点。
+    // 不能落到下面的「清单外资产」分支，否则会被误当成清单外登记。
+    message.value = '这一行资产主键都不可用，无法盘点：请修正数据后重新导入，或在设置里配置后续主键'
+    return
+  }
+  outsideCode.value = result.code
+  message.value = '清单外资产，可拍照后单独导出'
+}
+
+/**
+ * 重复主键先问用户：同意才用后续主键逐行收窄；取消则按当前候选手选。
+ * 后续主键仍重复时会再次进入这里继续问，直到收窄成功或没有下一个主键。
+ */
+function handleMatchOutcome(
+  outcome: MatchOutcome,
+  raw: string,
+  primaryFields: string[],
+  mappings: PrimaryKeyMapping[]
+) {
+  if (outcome.confirmation == null || !outcome.confirmation.hasNextKey) {
+    applyMatchResult(outcome.result, raw)
+    return
+  }
+  const confirmation: MatchConfirmation = outcome.confirmation as MatchConfirmation
+  const fieldIndex: number = confirmation.fieldIndex
+  const fieldLabel: string = fieldIndex >= 0 && fieldIndex < primaryFields.length
+    ? primaryFields[fieldIndex]
+    : '当前主键'
+  const count: number = confirmation.candidates.length
+  uni.showModal({
+    title: '继续用下一个主键验证',
+    content: '主键「' + fieldLabel + '」对应 ' + count.toString() +
+      ' 行。是否继续用后续主键核对？取消则从候选里手动选择。',
+    confirmText: '继续验证',
+    cancelText: '手动选择',
+    success: (res) => {
+      if (res.confirm) {
+        handleMatchOutcome(
+          continueWithNextKey(confirmation, raw, primaryFields, mappings),
+          raw,
+          primaryFields,
+          mappings
+        )
+      } else {
+        applyMatchResult({
+          kind: 'multiple',
+          assets: confirmation.candidates,
+          code: confirmation.code
+        } as MatchResult, raw)
+      }
+    }
+  })
+}
+
 // handleCode 必须定义在 startScan 之前：<script setup> 编译成 Kotlin 的局部函数，
 // 后面的局部函数对前面不可见，扫码回调里引用会报 Unresolved reference 'handleCode'。
 async function handleCode(raw: string) {
@@ -125,42 +206,18 @@ async function handleCode(raw: string) {
     const plan: PrimaryKeyPlan = buildPrimaryKeyPlan(state.assets, state.settings.primaryKeyFields)
     excludedRows = plan.excludedRows
   }
-  const result = matchWithExclusions(
-    state.assets,
+  handleMatchOutcome(
+    matchWithConfirmation(
+      state.assets,
+      raw,
+      state.settings.primaryKeyFields,
+      state.primaryKeyMappings,
+      excludedRows
+    ),
     raw,
     state.settings.primaryKeyFields,
-    state.primaryKeyMappings,
-    excludedRows
+    state.primaryKeyMappings
   )
-  if (result.code.length == 0) {
-    // 把扫到的原文带出来，现场才知道是码印错了还是扫到了别的码
-    const shown: string = raw.length > 30 ? raw.substring(0, 30) + '…' : raw
-    message.value = '这个二维码里没有可用的财政编号：' + shown
-    return
-  }
-  if (result.kind == 'unique') {
-    // 连续模式：带参数告诉详情页「保存后写重扫标记并自动返回」。
-    if (state.settings.continuousScan) {
-      uni.navigateTo({
-        url: '/pages/asset/asset?importRow=' + result.assets[0].importRow.toString() + '&continuous=1'
-      })
-    } else {
-      uni.navigateTo({ url: '/pages/asset/asset?importRow=' + result.assets[0].importRow.toString() })
-    }
-    return
-  }
-  if (result.kind == 'multiple') {
-    candidates.value = buildCandidateRows(result)
-    return
-  }
-  if (result.kind == 'excluded') {
-    // 命中了主键审查里「全部主键都不可用」的行：本次不能盘点。
-    // 不能落到下面的「清单外资产」分支，否则会被误当成清单外登记。
-    message.value = '这一行资产主键都不可用，无法盘点：请修正数据后重新导入，或在设置里配置后续主键'
-    return
-  }
-  outsideCode.value = result.code
-  message.value = '清单外资产，可拍照后单独导出'
 }
 
 // #ifdef APP-HARMONY

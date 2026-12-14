@@ -11,6 +11,22 @@ export type MatchResult = {
   code: string
 }
 
+/** 重复主键等待用户确认「是否继续用后续主键验证」。 */
+export type MatchConfirmation = {
+  /** 命中的重复主键在 primaryFields 里的下标；继续时从下一个下标开始。 */
+  fieldIndex: number
+  /** 当前主键命中的候选行，用户取消确认时直接交给页面手选。 */
+  candidates: ImportedAsset[]
+  code: string
+  hasNextKey: boolean
+}
+
+/** 匹配结果 + 可选的确认请求；有 confirmation 时页面必须先弹窗，不能直接用 result。 */
+export type MatchOutcome = {
+  result: MatchResult
+  confirmation: MatchConfirmation | null
+}
+
 /**
  * 把扫码原始文本整理成财政编号。
  * 只去首尾空格；出现换行、控制字符、路径符或 Windows 非法文件名字符时返回空串，
@@ -365,18 +381,20 @@ export function matchByPrimaryKeyMapping(
 /**
  * 扫码匹配的核心链：主键字段直配 → 主键映射 → 下一个主键逐行收窄 → 编号兜底。
  *
- * 逐行兜底：某个主键命中多行时不直接判「多候选」，而是把这几行留给后续主键，
- * 继续用二维码里的字段值筛选；全程筛不出唯一行，才把多候选交给页面让用户手选。
+ * askOnDuplicate=true 时，重复主键不自动收窄，而是返回 confirmation 让页面先问用户；
+ * false 时沿用自动收窄（四参入口与排除行入口都保持这个旧行为）。
  */
 function matchCore(
   assets: ImportedAsset[],
   raw: string,
   primaryFields: string[],
-  mappings: PrimaryKeyMapping[]
-): MatchResult {
+  mappings: PrimaryKeyMapping[],
+  startIndex: number,
+  askOnDuplicate: boolean
+): MatchOutcome {
   let pool: ImportedAsset[] = assets
   let last: MatchResult | null = null
-  for (let i: number = 0; i < primaryFields.length; i++) {
+  for (let i: number = startIndex; i < primaryFields.length; i++) {
     const field: string = primaryFields[i]
     if (field.length == 0) {
       continue
@@ -389,13 +407,34 @@ function matchCore(
       continue
     }
     if (hit.kind == 'unique') {
-      return hit
+      return { result: hit, confirmation: null } as MatchOutcome
+    }
+    if (askOnDuplicate && hasNextField(primaryFields, i)) {
+      // 业务规则：重复主键要先问「是否继续用后续主键验证」，不能悄悄替用户决定。
+      const confirmation: MatchConfirmation = {
+        fieldIndex: i,
+        candidates: hit.assets,
+        code: hit.code,
+        hasNextKey: true
+      } as MatchConfirmation
+      return { result: hit, confirmation } as MatchOutcome
     }
     // 重复主键：保留本层候选，后续主键只在候选内匹配，逐行收窄。
     last = hit
     pool = hit.assets
   }
-  return last == null ? matchByCode(assets, raw, '') : last
+  const result: MatchResult = last == null ? matchByCode(assets, raw, '') : last
+  return { result, confirmation: null } as MatchOutcome
+}
+
+/** 从 fromIndex 起还有没有非空主键字段，决定是否值得弹确认框。 */
+function hasNextField(primaryFields: string[], fromIndex: number): boolean {
+  for (let i: number = fromIndex + 1; i < primaryFields.length; i++) {
+    if (primaryFields[i].length > 0) {
+      return true
+    }
+  }
+  return false
 }
 
 /** 按导入行号拆分资产：exclude=true 取不在 rows 里的行，false 只取 rows 里的行。 */
@@ -414,8 +453,41 @@ function splitByRows(
   return result
 }
 
+/** 排除行判定：命中只落在不可盘点行上时返回 excluded 结果，否则沿用原结果。 */
+function applyExclusions(
+  assets: ImportedAsset[],
+  raw: string,
+  primaryFields: string[],
+  mappings: PrimaryKeyMapping[],
+  excludedRows: number[],
+  startIndex: number,
+  askOnDuplicate: boolean
+): MatchOutcome {
+  if (excludedRows.length == 0 || primaryFields.length == 0) {
+    return matchCore(assets, raw, primaryFields, mappings, startIndex, askOnDuplicate)
+  }
+  const eligible: ImportedAsset[] = splitByRows(assets, excludedRows, true)
+  const outcome: MatchOutcome = matchCore(eligible, raw, primaryFields, mappings, startIndex, askOnDuplicate)
+  if (outcome.result.kind != 'none' || outcome.confirmation != null) {
+    return outcome
+  }
+  const blocked: ImportedAsset[] = splitByRows(assets, excludedRows, false)
+  if (blocked.length == 0) {
+    return outcome
+  }
+  const excluded: MatchResult =
+    matchCore(blocked, raw, primaryFields, mappings, startIndex, false).result
+  if (excluded.kind == 'unique' || excluded.kind == 'multiple') {
+    return {
+      result: { kind: 'excluded', assets: excluded.assets, code: excluded.code } as MatchResult,
+      confirmation: null
+    } as MatchOutcome
+  }
+  return outcome
+}
+
 /**
- * 扫码匹配的完整入口（不应用主键计划的排除行）。
+ * 扫码匹配的完整入口（不应用主键计划的排除行，也不询问用户）。
  * 保留这个四参入口，供未接入主键计划的调用方继续使用。
  */
 export function matchWithMappings(
@@ -424,7 +496,7 @@ export function matchWithMappings(
   primaryFields: string[],
   mappings: PrimaryKeyMapping[]
 ): MatchResult {
-  return matchCore(assets, raw, primaryFields, mappings)
+  return matchCore(assets, raw, primaryFields, mappings, 0, false).result
 }
 
 /**
@@ -441,23 +513,38 @@ export function matchWithExclusions(
   mappings: PrimaryKeyMapping[],
   excludedRows: number[]
 ): MatchResult {
-  if (excludedRows.length == 0 || primaryFields.length == 0) {
-    return matchCore(assets, raw, primaryFields, mappings)
-  }
-  const eligible: ImportedAsset[] = splitByRows(assets, excludedRows, true)
-  const result: MatchResult = matchCore(eligible, raw, primaryFields, mappings)
-  if (result.kind != 'none') {
-    return result
-  }
-  const blocked: ImportedAsset[] = splitByRows(assets, excludedRows, false)
-  if (blocked.length == 0) {
-    return result
-  }
-  const excluded: MatchResult = matchCore(blocked, raw, primaryFields, mappings)
-  if (excluded.kind == 'unique' || excluded.kind == 'multiple') {
-    return { kind: 'excluded', assets: excluded.assets, code: excluded.code } as MatchResult
-  }
-  return result
+  return applyExclusions(assets, raw, primaryFields, mappings, excludedRows, 0, false).result
+}
+
+/**
+ * 带确认的匹配入口：重复主键时先返回 confirmation，页面弹窗问过用户再决定收不收窄。
+ * 用户在弹窗里同意后调用 continueWithNextKey，从下一个主键继续在同一批候选里筛。
+ */
+export function matchWithConfirmation(
+  assets: ImportedAsset[],
+  raw: string,
+  primaryFields: string[],
+  mappings: PrimaryKeyMapping[],
+  excludedRows: number[]
+): MatchOutcome {
+  return applyExclusions(assets, raw, primaryFields, mappings, excludedRows, 0, true)
+}
+
+/** 用户同意「继续用下一个主键验证」后，从命中的重复主键下一位继续匹配。 */
+export function continueWithNextKey(
+  confirmation: MatchConfirmation,
+  raw: string,
+  primaryFields: string[],
+  mappings: PrimaryKeyMapping[]
+): MatchOutcome {
+  return matchCore(
+    confirmation.candidates,
+    raw,
+    primaryFields,
+    mappings,
+    confirmation.fieldIndex + 1,
+    true
+  )
 }
 
 /**

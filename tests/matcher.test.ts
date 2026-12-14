@@ -3,10 +3,13 @@ import {
   extractAssetCode,
   extractPrimaryKey,
   isAsciiPrimaryKeyValue,
+  continueWithNextKey,
   matchByCode,
+  matchWithConfirmation,
   matchWithExclusions,
   matchWithMappings
 } from '../asset-collector/core/matcher.uts'
+import type { MatchConfirmation } from '../asset-collector/core/matcher.uts'
 import { buildPrimaryKeyPlan } from '../asset-collector/core/primary-key-plan.uts'
 import type { ImportedAsset } from '../asset-collector/core/importer.uts'
 import type { PrimaryKeyMapping } from '../asset-collector/core/store.uts'
@@ -408,6 +411,94 @@ describe('主键排除行接入扫码匹配', () => {
 
   it('没有配置主键时保持旧的编号兜底行为', () => {
     const result = matchWithExclusions(rows, 'C3', [], [], excluded)
+    expect(result.kind).toBe('unique')
+    expect(result.assets[0].importRow).toBe(3)
+  })
+})
+
+describe('重复主键先确认再用下一主键验证', () => {
+  const rows: ImportedAsset[] = [
+    {
+      importRow: 2,
+      code: 'C1',
+      fields: { 财政编号: 'C1', 卡片编号: 'SAME', 资产编号: 'ZC-001' }
+    },
+    {
+      importRow: 3,
+      code: 'C2',
+      fields: { 财政编号: 'C2', 卡片编号: 'SAME', 资产编号: 'ZC-002' }
+    }
+  ]
+  const fields: string[] = ['卡片编号', '资产编号']
+  const raw: string = 'PRIMARY_KEY:SAME\n卡片编号：SAME\n资产编号：ZC-002'
+
+  it('重复主键先返回确认请求，不直接替用户收窄', () => {
+    const outcome = matchWithConfirmation(rows, raw, fields, [], [])
+    expect(outcome.result.kind).toBe('multiple')
+    expect(outcome.result.assets.map(a => a.importRow)).toEqual([2, 3])
+    expect(outcome.confirmation?.fieldIndex).toBe(0)
+    expect(outcome.confirmation?.hasNextKey).toBe(true)
+  })
+
+  it('确认后从下一主键收窄到唯一行', () => {
+    const first = matchWithConfirmation(rows, raw, fields, [], [])
+    const confirmation = first.confirmation as MatchConfirmation
+    const next = continueWithNextKey(confirmation, raw, fields, [])
+    expect(next.result.kind).toBe('unique')
+    expect(next.result.assets[0].importRow).toBe(3)
+    expect(next.confirmation).toBeNull()
+  })
+
+  it('取消确认时保留当前候选供手选', () => {
+    const first = matchWithConfirmation(rows, raw, fields, [], [])
+    expect(first.result.kind).toBe('multiple')
+    expect(first.result.assets.map(a => a.importRow)).toEqual([2, 3])
+  })
+
+  it('没有后续主键时不弹确认框', () => {
+    const outcome = matchWithConfirmation(rows, 'PRIMARY_KEY:SAME', ['卡片编号'], [], [])
+    expect(outcome.confirmation).toBeNull()
+    expect(outcome.result.kind).toBe('multiple')
+  })
+
+  it('后续主键仍重复时会再次请求确认', () => {
+    const dup: ImportedAsset[] = [
+      {
+        importRow: 2,
+        code: 'C1',
+        fields: { 财政编号: 'C1', 卡片编号: 'SAME', 资产编号: 'ZC-SAME', 存放地点: '甲' }
+      },
+      {
+        importRow: 3,
+        code: 'C2',
+        fields: { 财政编号: 'C2', 卡片编号: 'SAME', 资产编号: 'ZC-SAME', 存放地点: '乙' }
+      }
+    ]
+    const threeKeys: string[] = ['卡片编号', '资产编号', '存放地点']
+    const dupRaw: string = 'PRIMARY_KEY:SAME\n卡片编号：SAME\n资产编号：ZC-SAME'
+    const first = matchWithConfirmation(dup, dupRaw, threeKeys, [], [])
+    const next = continueWithNextKey(first.confirmation as MatchConfirmation, dupRaw, threeKeys, [])
+    expect(next.confirmation?.fieldIndex).toBe(1)
+    expect(next.result.kind).toBe('multiple')
+  })
+
+  it('确认候选里不含主键计划排除的行', () => {
+    const mixed: ImportedAsset[] = [
+      rows[0],
+      {
+        importRow: 3,
+        code: 'C3',
+        fields: { 财政编号: 'C3', 卡片编号: 'SAME', 资产编号: '   ' }
+      },
+      { importRow: 4, code: 'C4', fields: { 财政编号: 'C4', 卡片编号: 'SAME', 资产编号: 'ZC-004' } }
+    ]
+    const excluded: number[] = buildPrimaryKeyPlan(mixed, fields).excludedRows
+    const outcome = matchWithConfirmation(mixed, raw, fields, [], excluded)
+    expect(outcome.confirmation?.candidates.map(a => a.importRow)).toEqual([2, 4])
+  })
+
+  it('四参旧入口仍保持自动收窄行为', () => {
+    const result = matchWithMappings(rows, raw, fields, [])
     expect(result.kind).toBe('unique')
     expect(result.assets[0].importRow).toBe(3)
   })

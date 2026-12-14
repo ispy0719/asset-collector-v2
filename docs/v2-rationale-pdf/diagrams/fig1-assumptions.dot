@@ -1,0 +1,32 @@
+digraph assumptions {
+  graph [rankdir=LR, fontname="Microsoft YaHei", fontsize=11, bgcolor="white",
+         pad=0.20, nodesep=0.45, ranksep=0.85, splines=spline];
+  node  [fontname="Microsoft YaHei", fontsize=10.5, shape=box, style="rounded,filled",
+         fillcolor="#EEF3FA", color="#3F5B7D", penwidth=1.1, margin="0.20,0.12"];
+  edge  [fontname="Microsoft YaHei", fontsize=10, color="#C0392B",
+         arrowsize=0.7, penwidth=1.2, style=dashed, label=" 不成立 "];
+
+  subgraph cluster_v1 {
+    label="V1 的隐含假设";
+    fontname="Microsoft YaHei"; fontsize=12; fontcolor="#1F3A5F";
+    style="rounded,filled"; fillcolor="#F7F9FC"; color="#C9D4E3";
+    a1 [label="每条资产都有主键\n且全表统一用同一字段"];
+    a2 [label="主键在每条资产上\n都不为空"];
+    a3 [label="主键在整张表里\n不重复"];
+    a4 [label="该主键一定出现在\n打印出的二维码里"];
+    a5 [label="导入清单一定来自\n标签打印程序"];
+  }
+
+  subgraph cluster_real {
+    label="真实离线盘点场景";
+    fontname="Microsoft YaHei"; fontsize=12; fontcolor="#8A4B12";
+    style="rounded,filled"; fillcolor="#FFF9F2"; color="#E3CDB4";
+    r1 [label="不同部门、不同批次\n字段口径不一致", fillcolor="#FFF3E6", color="#C97B2E"];
+    r2 [label="资产编号、财政编号\n存在空值或仅空格", fillcolor="#FFF3E6", color="#C97B2E"];
+    r3 [label="重复值真实存在\n扫码可能匹配到多条", fillcolor="#FFF3E6", color="#C97B2E"];
+    r4 [label="二维码内容由打印时\n的配置决定", fillcolor="#FFF3E6", color="#C97B2E"];
+    r5 [label="离线导入的表格\n来源与质量不可控", fillcolor="#FFF3E6", color="#C97B2E"];
+  }
+
+  a1 -> r1; a2 -> r2; a3 -> r3; a4 -> r4; a5 -> r5;
+}

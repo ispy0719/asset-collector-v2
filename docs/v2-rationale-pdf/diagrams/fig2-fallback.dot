@@ -1,0 +1,46 @@
+digraph fallback {
+  graph [rankdir=TB, fontname="Microsoft YaHei", fontsize=11, bgcolor="white",
+         pad=0.20, nodesep=0.40, ranksep=0.38, splines=spline];
+  node  [fontname="Microsoft YaHei", fontsize=10.5, shape=box, style="rounded,filled",
+         fillcolor="#EEF3FA", color="#3F5B7D", penwidth=1.1, margin="0.20,0.12"];
+  edge  [fontname="Microsoft YaHei", fontsize=9.5, color="#5B6C82",
+         arrowsize=0.7, penwidth=1.1];
+
+  start [shape=box, style="rounded,filled", fillcolor="#1F3A5F", fontcolor="white",
+         color="#1F3A5F", label="读取一行资产"];
+  next  [label="取主键链中的下一个字段"];
+  empty [shape=diamond, style="filled", fillcolor="#FFF3E0", color="#C97B2E",
+         margin="0.02,0.02", label="字段为空\n或仅空格？"];
+  record [label="记录空值", fillcolor="#FDF0E4"];
+  dup   [shape=diamond, style="filled", fillcolor="#FFF3E0", color="#C97B2E",
+         margin="0.02,0.02", label="去首尾空格后\n是否重复？"];
+  ask   [label="弹框：是否继续用\n后续主键验证？", fillcolor="#FDF0E4"];
+  choose[shape=diamond, style="filled", fillcolor="#FFF3E0", color="#C97B2E",
+         margin="0.02,0.02", label="用户选择\n继续？"];
+  none  [shape=diamond, style="filled", fillcolor="#EAF1EB", color="#4B7A5A",
+         margin="0.02,0.02", label="主键链还有\n下一个字段？"];
+  use   [label="该主键可用", fillcolor="#E7F2EA", color="#4B7A5A"];
+  match [label="按该主键匹配资产"];
+  endn  [shape=box, style="rounded,filled", fillcolor="#1F3A5F", fontcolor="white",
+         color="#1F3A5F", label="进入资产详情\n拍照留证"];
+  fail  [label="该行本次无法盘点\n修正数据后重新导入", fillcolor="#FDECEC", color="#C0392B"];
+
+  start -> next;
+  next -> empty;
+  empty -> record [label=" 是 ", fontcolor="#C0392B"];
+  empty -> dup    [label=" 否 ", fontcolor="#2E7D5B"];
+  record -> none;
+  dup -> ask      [label=" 是 ", fontcolor="#C0392B"];
+  dup -> use      [label=" 否 ", fontcolor="#2E7D5B"];
+  ask -> choose;
+  choose -> none  [label=" 继续 ", fontcolor="#2E7D5B"];
+  choose -> fail  [label=" 不再继续 ", fontcolor="#C0392B"];
+  none -> next    [label=" 有 ", fontcolor="#2E7D5B", constraint=false];
+  none -> fail    [label=" 没有 ", fontcolor="#C0392B"];
+  use -> match -> endn;
+
+  { rank=same; next; empty; }
+  { rank=same; record; dup; }
+  { rank=same; ask; none; }
+  { rank=same; choose; use; }
+}

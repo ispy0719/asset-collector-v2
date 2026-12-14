@@ -1,0 +1,27 @@
+digraph scan {
+  graph [rankdir=TB, fontname="Microsoft YaHei", fontsize=11, bgcolor="white",
+         pad=0.20, nodesep=0.40, ranksep=0.36, splines=spline];
+  node  [fontname="Microsoft YaHei", fontsize=10.5, shape=box, style="rounded,filled",
+         fillcolor="#EEF3FA", color="#3F5B7D", penwidth=1.1, margin="0.20,0.12"];
+  edge  [fontname="Microsoft YaHei", fontsize=9.5, color="#5B6C82",
+         arrowsize=0.7, penwidth=1.1];
+
+  imp   [label="导入资产清单", fillcolor="#1F3A5F", fontcolor="white", color="#1F3A5F"];
+  scan  [label="扫描二维码\n解析实际包含的字段"];
+  inter [label="候选主键 = 表格字段 ∩ 二维码字段"];
+  audit [label="主键审查：空值 / 重复 / 具体行号"];
+  ok    [shape=diamond, style="filled", fillcolor="#EAF1EB", color="#4B7A5A",
+         margin="0.02,0.02", label="唯一且无空值？"];
+  plan  [label="生成逐行主键链 → 匹配资产", fillcolor="#E7F2EA", color="#4B7A5A"];
+  photo [label="拍照留证"];
+  exp   [label="写入采集记录 / 导出采集包"];
+  fix1  [label="本次不盘这些问题行\n修正数据后重新导入", fillcolor="#FDECEC", color="#C0392B"];
+  fix2  [label="配置第二主键\n只审查问题行", fillcolor="#FDF0E4", color="#C97B2E"];
+
+  imp -> scan -> inter -> audit -> ok;
+  ok -> plan  [label=" 是 ", fontcolor="#2E7D5B"];
+  ok -> fix1  [label=" 否 ", fontcolor="#C0392B"];
+  fix1 -> fix2 [label=" 或 "];
+  fix2 -> audit [label=" 重新审查 ", style=dashed, constraint=false];
+  plan -> photo -> exp;
+}

@@ -1,0 +1,18 @@
+digraph evolution {
+  graph [rankdir=TB, fontname="Microsoft YaHei", fontsize=11, bgcolor="white",
+         pad=0.20, nodesep=0.30, ranksep=0.30, splines=spline];
+  node  [fontname="Microsoft YaHei", fontsize=10.5, shape=box, style="rounded,filled",
+         fillcolor="#EEF3FA", color="#3F5B7D", penwidth=1.1, margin="0.22,0.14", width=5.6];
+  edge  [color="#8FA3BA", arrowsize=0.7, penwidth=1.2];
+
+  s1 [label="① 起点：多主键诉求\n支持多字段 + 「同时满足 / 任意满足」开关"];
+  s2 [label="② 加唯一性审查\n空值、重复必须列出具体行号", fillcolor="#FDF0E4", color="#C97B2E"];
+  s3 [label="③ 逐行兜底\n空值不等于这条资产盘不了，可退到下一个主键", fillcolor="#FDF0E4", color="#C97B2E"];
+  s4 [label="④ 取消开关\n两套规则会打架，只保留用户编辑的优先级链", fillcolor="#E7F2EA", color="#4B7A5A"];
+  s5 [label="⑤ 候选主键取交集\n先扫二维码，再审查「表格 ∩ 二维码」字段", fillcolor="#E7F2EA", color="#4B7A5A"];
+  s6 [label="⑥ 打印标签端同步\n支持多主键 + 输出资产二维码主键映射 CSV", fillcolor="#E7F2EA", color="#4B7A5A"];
+  s7 [shape=box, style="rounded,filled", fillcolor="#1F3A5F", fontcolor="white",
+      color="#1F3A5F", label="结论：另起 V2，主键模型升级为「按行、按优先级、可审查、可兜底」的主键链"];
+
+  s1 -> s2 -> s3 -> s4 -> s5 -> s6 -> s7;
+}

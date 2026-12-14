@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>资产盘点扫码器 V2 立项依据</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 15mm 15mm; }
+  @page cover { size: A4; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei", "Segoe UI", "PingFang SC", sans-serif;
+    font-size: 10.2pt; line-height: 1.72; color: #24313F;
+  }
+  p { margin: 0 0 7pt; text-align: justify; }
+  strong { color: #1F3A5F; }
+
+  /* ---------- 封面 ---------- */
+  .cover { page: cover; height: 296mm; padding: 0 20mm; position: relative; page-break-after: always; overflow: hidden; }
+  .cover .hero {
+    background: #1F3A5F; border-bottom: 2.2mm solid #C97B2E;
+    padding: 34mm 20mm 14mm; margin: 0 -20mm 14mm;
+  }
+  .cover .kicker { font-size: 10.5pt; letter-spacing: 3pt; color: #C9D6E6; }
+  .cover .hero .en { font-size: 8.4pt; letter-spacing: 1.6pt; color: #7E94AD; margin-top: 2mm; }
+  .cover h1 { font-size: 38pt; line-height: 1.22; color: #1F3A5F; margin: 8mm 0 3mm; letter-spacing: 1pt; }
+  .cover .sub { font-size: 15pt; color: #40546B; margin-bottom: 14mm; }
+  .cover .rule { width: 34mm; height: 1.6mm; background: #C97B2E; margin: 0 0 12mm; }
+  .cover .lead {
+    background: #F4F7FB; border-left: 3.2mm solid #1F3A5F;
+    padding: 6mm 7mm; font-size: 11.2pt; line-height: 1.85; color: #1F3A5F;
+  }
+  .cover .meta { position: absolute; bottom: 10mm; left: 0; right: 0; font-size: 9.4pt; color: #6B7B8E; }
+  .cover .meta table { width: 100%; border-collapse: collapse; }
+  .cover .meta td { padding: 2.2mm 0; border-top: 0.3mm solid #E1E7F0; width: 50%; }
+  .cover .meta span { display: inline-block; width: 22mm; color: #98A6B6; }
+
+  /* ---------- 正文 ---------- */
+  h2 {
+    font-size: 15.5pt; color: #1F3A5F; margin: 0 0 3mm;
+    padding-bottom: 2mm; border-bottom: 0.5mm solid #DCE4EE;
+    break-after: avoid;
+  }
+  h2 .no { color: #C97B2E; margin-right: 3mm; }
+  h3 { font-size: 11.6pt; color: #2C4A6E; margin: 5mm 0 1.6mm; break-after: avoid; }
+  .section { margin-top: 9mm; }
+  .section:first-of-type { margin-top: 0; }
+  .cover + .section { margin-top: 0; }
+
+  .callout {
+    background: #F4F7FB; border-left: 3mm solid #1F3A5F;
+    padding: 4mm 5mm; margin: 4mm 0 5mm; color: #1F3A5F; font-size: 10.8pt;
+    break-inside: avoid;
+  }
+  .callout.warm { background: #FFF8F1; border-left-color: #C97B2E; color: #6B4218; }
+
+  .glance { display: flex; gap: 3mm; margin: 5mm 0 2mm; }
+  .glance .cell {
+    flex: 1; border: 0.35mm solid #DCE4EE; border-radius: 2mm;
+    padding: 4mm 3mm; text-align: center; background: #FBFCFE;
+  }
+  .glance .num { font-size: 20pt; font-weight: 700; color: #1F3A5F; line-height: 1.2; }
+  .glance .cap { font-size: 8.8pt; color: #6B7B8E; margin-top: 1mm; }
+
+  figure {
+    margin: 4mm 0 6mm; padding: 4mm 3mm 2mm;
+    background: #FBFCFE; border: 0.35mm solid #E1E7F0; border-radius: 2mm;
+    break-inside: avoid;
+  }
+  figure svg { display: block; margin: 0 auto; max-width: 100%; }
+  figcaption {
+    font-size: 8.9pt; color: #5C6B7A; text-align: center;
+    border-top: 0.3mm dashed #DCE4EE; margin-top: 2.5mm; padding-top: 2mm;
+  }
+
+  ul, ol { margin: 0 0 7pt; padding-left: 16pt; }
+  li { margin-bottom: 2.2pt; }
+
+  table { width: 100%; border-collapse: collapse; margin: 3mm 0 6mm; font-size: 9.4pt; break-inside: avoid; }
+  thead th {
+    background: #1F3A5F; color: #fff; font-weight: 600; text-align: left;
+    padding: 2.4mm 3mm; border: 0.3mm solid #1F3A5F;
+  }
+  tbody td { padding: 2.2mm 3mm; border: 0.3mm solid #DCE4EE; vertical-align: top; }
+  tbody tr:nth-child(even) td { background: #F8FAFC; }
+  td.key { color: #1F3A5F; font-weight: 600; white-space: nowrap; }
+
+  .note { font-size: 9pt; color: #6B7B8E; }
+  .ref { font-size: 8.6pt; color: #8A98A8; margin-top: 2mm; }
+  .footerline { margin-top: 8mm; border-top: 0.3mm solid #E1E7F0; padding-top: 2.5mm; font-size: 8.6pt; color: #98A6B6; }
+
+  .two-col { display: flex; gap: 5mm; }
+  .two-col > div { flex: 1; }
+  .mini-title { font-weight: 700; color: #2C4A6E; font-size: 10pt; margin-bottom: 1mm; }
+</style>
+</head>
+<body>
+
+<!-- ============ 封面 ============ -->
+<div class="cover">
+  <div class="hero">
+    <div class="kicker">资产盘点扫码器 · 立项说明</div>
+    <div class="en">ASSET INVENTORY SCANNER / V2 RATIONALE</div>
+  </div>
+  <h1>V2 立项依据</h1>
+  <div class="sub">从「单一固定主键」到「按行、按优先级的主键链」</div>
+  <div class="rule"></div>
+  <div class="lead">
+    V1 假设每条资产都存在一个<strong>唯一、非空、且二维码里一定有的固定主键</strong>；
+    真实的离线盘点数据不满足这个假设。因此主键模型必须升级为
+    <strong>「按行、按优先级、可审查、可兜底」的主键链</strong>——
+    这不是界面偏好，而是数据前提被推翻后的架构调整。
+  </div>
+  <div class="meta">
+    <table>
+      <tr><td><span>记录日期</span>2026-12-14</td><td><span>整理日期</span>2026-12-15</td></tr>
+      <tr><td><span>适用范围</span>安卓 / 鸿蒙扫码盘点 App</td><td><span>文档版本</span>v1.0</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ============ 结论 ============ -->
+<div class="section">
+  <h2><span class="no">00</span>立项结论</h2>
+
+  <p>
+    资产盘点扫码器（V1）以“财政编号”这类单一字段作为全流程主键：导入时按它匹配，
+    扫码时按它定位资产，导出时按它关联照片与采集记录。该设计成立的前提是：
+    每条资产都有这个字段，字段非空且唯一，并且它一定被打印进了二维码。
+  </p>
+  <p>
+    在真实的离线盘点场景中，这三个条件都无法保证：资产编号、财政编号存在空值或仅空格；
+    不同部门、不同批次的数据存在重复值；二维码内容取决于打印标签时的配置；
+    导入的表格也未必来自标签打印程序。只要其中任一条件不成立，V1 就会漏盘、错配或整批失败。
+  </p>
+
+  <div class="callout">
+    <strong>V2 的核心变更：</strong>主键不再是“整张表统一的某一个字段”，
+    而是“每一行资产，按用户编辑的优先级顺序，选择第一个可用的字段”。
+    主键的确定过程从隐式假设变成显式审查，从一次性配置变成逐行决策。
+  </div>
+
+  <div class="glance">
+    <div class="cell"><div class="num">6</div><div class="cap">受影响的业务环节<br>导入 · 设置 · 扫码 · 匹配 · 导出 · 标签</div></div>
+    <div class="cell"><div class="num">1</div><div class="cap">套匹配规则<br>只保留优先级主键链</div></div>
+    <div class="cell"><div class="num">0</div><div class="cap">个全局固定主键<br>按行独立决策</div></div>
+  </div>
+
+  <p class="note">
+    本文的结论来自 2026-12-14 的方案讨论，记录了从“多主键 + 开关”的初始诉求，
+    到“逐行兜底 + 先审后扫”的最终规则的完整推演过程。
+  </p>
+</div>
+
+<!-- ============ 一、V1 假设 ============ -->
+<div class="section">
+  <h2><span class="no">01</span>V1 的隐含假设</h2>
+
+  <p>
+    V1 的扫码盘点链路，默认了下面五件事同时成立。它们没有写在需求里，
+    却贯穿了导入、匹配、导出和标签打印的每一处实现。
+  </p>
+
+  <ol>
+    <li>每条资产都有一个主键，且全表统一使用同一个字段；</li>
+    <li>这个主键在每条资产上都不为空；</li>
+    <li>这个主键在整张表里不重复；</li>
+    <li>这个主键一定出现在打印出来的二维码里；</li>
+    <li>导入的资产清单一定来自打印标签程序，字段口径可控。</li>
+  </ol>
+
+  <p>
+    真实的离线盘点场景里，这五条都不保证成立。图 1 把“假设”与“现实”逐条对应：
+    每一条虚线，都是一次会让 V1 失效的冲突。
+  </p>
+
+  <figure>
+    <!-- Generated by graphviz version 16.1.3 (20261206.1658)
+ -->
+<!-- Title: assumptions Pages: 1 -->
+<svg style="width:141.4mm;height:auto"
+ viewBox="0.00 0.00 358.00 422.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 407.4)">
+<title>assumptions</title>
+<polygon fill="white" stroke="none" points="-14.4,14.4 -14.4,-407.4 343.12,-407.4 343.12,14.4 -14.4,14.4"/>
+<g id="clust1" class="cluster">
+<title>cluster_v1</title>
+<path fill="#f7f9fc" stroke="#c9d4e3" d="M20,-8C20,-8 119.55,-8 119.55,-8 125.55,-8 131.55,-14 131.55,-20 131.55,-20 131.55,-373 131.55,-373 131.55,-379 125.55,-385 119.55,-385 119.55,-385 20,-385 20,-385 14,-385 8,-379 8,-373 8,-373 8,-20 8,-20 8,-14 14,-8 20,-8"/>
+<text xml:space="preserve" text-anchor="middle" x="69.78" y="-370.2" font-family="Microsoft YaHei" font-size="12.00" fill="#1f3a5f">V1 的隐含假设</text>
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_real</title>
+<path fill="#fff9f2" stroke="#e3cdb4" d="M217.05,-8C217.05,-8 308.73,-8 308.73,-8 314.73,-8 320.73,-14 320.73,-20 320.73,-20 320.73,-373 320.73,-373 320.73,-379 314.73,-385 308.73,-385 308.73,-385 217.05,-385 217.05,-385 211.05,-385 205.05,-379 205.05,-373 205.05,-373 205.05,-20 205.05,-20 205.05,-14 211.05,-8 217.05,-8"/>
+<text xml:space="preserve" text-anchor="middle" x="262.89" y="-370.2" font-family="Microsoft YaHei" font-size="12.00" fill="#8a4b12">真实离线盘点场景</text>
+</g>
+<!-- a1 -->
+<g id="node1" class="node">
+<title>a1</title>
+<path fill="#eef3fa" stroke="#3f5b7d" stroke-width="1.1" d="M111.55,-354.24C111.55,-354.24 28,-354.24 28,-354.24 22,-354.24 16,-348.24 16,-342.24 16,-342.24 16,-323.76 16,-323.76 16,-317.76 22,-311.76 28,-311.76 28,-311.76 111.55,-311.76 111.55,-311.76 117.55,-311.76 123.55,-317.76 123.55,-323.76 123.55,-323.76 123.55,-342.24 123.55,-342.24 123.55,-348.24 117.55,-354.24 111.55,-354.24"/>
+<text xml:space="preserve" text-anchor="middle" x="69.78" y="-336.15" font-family="Microsoft YaHei" font-size="10.50">每条资产都有主键</text>
+<text xml:space="preserve" text-anchor="middle" x="69.78" y="-323.55" font-family="Microsoft YaHei" font-size="10.50">且全表统一用同一字段</text>
+</g>
+<!-- r1 -->
+<g id="node6" class="node">
+<title>r1</title>
+<path fill="#fff3e6" stroke="#c97b2e" stroke-width="1.1" d="M300.73,-354.24C300.73,-354.24 225.05,-354.24 225.05,-354.24 219.05,-354.24 213.05,-348.24 213.05,-342.24 213.05,-342.24 213.05,-323.76 213.05,-323.76 213.05,-317.76 219.05,-311.76 225.05,-311.76 225.05,-311.76 300.73,-311.76 300.73,-311.76 306.73,-311.76 312.73,-317.76 312.73,-323.76 312.73,-323.76 312.73,-342.24 312.73,-342.24 312.73,-348.24 306.73,-354.24 300.73,-354.24"/>
+<text xml:space="preserve" text-anchor="middle" x="262.89" y="-336.15" font-family="Microsoft YaHei" font-size="10.50">不同部门、不同批次</text>
+<text xml:space="preserve" text-anchor="middle" x="262.89" y="-323.55" font-family="Microsoft YaHei" font-size="10.50">字段口径不一致</text>
+</g>
+<!-- a1&#45;&gt;r1 -->
+<g id="edge1" class="edge">
+<title>a1&#45;&gt;r1</title>
+<path fill="none" stroke="#c0392b" stroke-width="1.2" stroke-dasharray="5,2" d="M124.01,-333C148.81,-333 178.37,-333 203.75,-333"/>
+<polygon fill="#c0392b" stroke="#c0392b" stroke-width="1.2" points="203.73,-335.45 210.72,-333 203.72,-330.55 203.73,-335.45"/>
+<text xml:space="preserve" text-anchor="middle" x="168.3" y="-336" font-family="Microsoft YaHei" font-size="10.00"> 不成立 </text>
+</g>
+<!-- a2 -->
+<g id="node2" class="node">
+<title>a2</title>
+<path fill="#eef3fa" stroke="#3f5b7d" stroke-width="1.1" d="M103.68,-280.24C103.68,-280.24 35.88,-280.24 35.88,-280.24 29.88,-280.24 23.88,-274.24 23.88,-268.24 23.88,-268.24 23.88,-249.76 23.88,-249.76 23.88,-243.76 29.88,-237.76 35.88,-237.76 35.88,-237.76 103.68,-237.76 103.68,-237.76 109.68,-237.76 115.68,-243.76 115.68,-249.76 115.68,-249.76 115.68,-268.24 115.68,-268.24 115.68,-274.24 109.68,-280.24 103.68,-280.24"/>
+<text xml:space="preserve" text-anchor="middle" x="69.78" y="-262.15" font-family="Microsoft YaHei" font-size="10.50">主键在每条资产上</text>
+<text xml:space="preserve" text-anchor="middle" x="69.78" y="-249.55" font-family="Microsoft YaHei" font-size="10.50">都不为空</text>
+</g>
+<!-- r2 -->
+<g id="node7" class="node">
+<title>r2</title>
+<path fill="#fff3e6" stroke="#c97b2e" stroke-width="1.1" d="M300.73,-280.24C300.73,-280.24 225.05,-280.24 225.05,-280.24 219.05,-280.24 213.05,-274.24 213.05,-268.24 213.05,-268.24 213.05,-249.76 213.05,-249.76 213.05,-243.76 219.05,-237.76 225.05,-237.76 225.05,-237.76 300.73,-237.76 300.73,-237.76 306.73,-237.76 312.73,-243.76 312.73,-249.76 312.73,-249.76 312.73,-268.24 312.73,-268.24 312.73,-274.24 306.73,-280.24 300.73,-280.24"/>
+<text xml:space="preserve" text-anchor="middle" x="262.89" y="-262.15" font-family="Microsoft YaHei" font-size="10.50">资产编号、财政编号</text>
+<text xml:space="preserve" text-anchor="middle" x="262.89" y="-249.55" font-family="Microsoft YaHei" font-size="10.50">存在空值或仅空格</text>
+</g>
+<!-- a2&#45;&gt;r2 -->
+<g id="edge2" class="edge">
+<title>a2&#45;&gt;r2</title>
+<path fill="none" stroke="#c0392b" stroke-width="1.2" stroke-dasharray="5,2" d="M116.07,-259C142.37,-259 175.79,-259 203.99,-259"/>
+<polygon fill="#c0392b" stroke="#c0392b" stroke-width="1.2" points="203.75,-261.45 210.75,-259 203.75,-256.55 203.75,-261.45"/>
+<text xml:space="preserve" text-anchor="middle" x="168.3" y="-262" font-family="Microsoft YaHei" font-size="10.00"> 不成立 </text>
+</g>
+<!-- a3 -->
+<g id="node3" class="node">
+<title>a3</title>
+<path fill="#eef3fa" stroke="#3f5b7d" stroke-width="1.1" d="M99.74,-206.24C99.74,-206.24 39.81,-206.24 39.81,-206.24 33.81,-206.24 27.81,-200.24 27.81,-194.24 27.81,-194.24 27.81,-175.76 27.81,-175.76 27.81,-169.76 33.81,-163.76 39.81,-163.76 39.81,-163.76 99.74,-163.76 99.74,-163.76 105.74,-163.76 111.74,-169.76 111.74,-175.76 111.74,-175.76 111.74,-194.24 111.74,-194.24 111.74,-200.24 105.74,-206.24 99.74,-206.24"/>
+<text xml:space="preserve" text-anchor="middle" x="69.78" y="-188.15" font-family="Microsoft YaHei" font-size="10.50">主键在整张表里</text>
+<text xml:space="preserve" text-anchor="middle" x="69.78" y="-175.55" font-family="Microsoft YaHei" font-size="10.50">不重复</text>
+</g>
+<!-- r3 -->
+<g id="node8" class="node">
+<title>r3</title>
+<path fill="#fff3e6" stroke="#c97b2e" stroke-width="1.1" d="M300.73,-206.24C300.73,-206.24 225.05,-206.24 225.05,-206.24 219.05,-206.24 213.05,-200.24 213.05,-194.24 213.05,-194.24 213.05,-175.76 213.05,-175.76 213.05,-169.76 219.05,-163.76 225.05,-163.76 225.05,-163.76 300.73,-163.76 300.73,-163.76 306.73,-163.76 312.73,-169.76 312.73,-175.76 312.73,-175.76 312.73,-194.24 312.73,-194.24 312.73,-200.24 306.73,-206.24 300.73,-206.24"/>
+<text xml:space="preserve" text-anchor="middle" x="262.89" y="-188.15" font-family="Microsoft YaHei" font-size="10.50">重复值真实存在</text>
+<text xml:space="preserve" text-anchor="middle" x="262.89" y="-175.55" font-family="Microsoft YaHei" font-size="10.50">扫码可能匹配到多条</text>
+</g>
+<!-- a3&#45;&gt;r3 -->
+<g id="edge3" class="edge">
+<title>a3&#45;&gt;r3</title>
+<path fill="none" stroke="#c0392b" stroke-width="1.2" stroke-dasharray="5,2" d="M112.24,-185C139.12,-185 174.51,-185 204.13,-185"/>
+<polygon fill="#c0392b" stroke="#c0392b" stroke-width="1.2" points="203.9,-187.45 210.9,-185 203.9,-182.55 203.9,-187.45"/>
+<text xml:space="preserve" text-anchor="middle" x="168.3" y="-188" font-family="Microsoft YaHei" font-size="10.00"> 不成立 </text>
+</g>
+<!-- a4 -->
+<g id="node4" class="node">
+<title>a4</title>
+<path fill="#eef3fa" stroke="#3f5b7d" stroke-width="1.1" d="M103.68,-132.24C103.68,-132.24 35.88,-132.24 35.88,-132.24 29.88,-132.24 23.88,-126.24 23.88,-120.24 23.88,-120.24 23.88,-101.76 23.88,-101.76 23.88,-95.76 29.88,-89.76 35.88,-89.76 35.88,-89.76 103.68,-89.76 103.68,-89.76 109.68,-89.76 115.68,-95.76 115.68,-101.76 115.68,-101.76 115.68,-120.24 115.68,-120.24 115.68,-126.24 109.68,-132.24 103.68,-132.24"/>
+<text xml:space="preserve" text-anchor="middle" x="69.78" y="-114.15" font-family="Microsoft YaHei" font-size="10.50">该主键一定出现在</text>
+<text xml:space="preserve" text-anchor="middle" x="69.78" y="-101.55" font-family="Microsoft YaHei" font-size="10.50">打印出的二维码里</text>
+</g>
+<!-- r4 -->
+<g id="node9" class="node">
+<title>r4</title>
+<path fill="#fff3e6" stroke="#c97b2e" stroke-width="1.1" d="M300.73,-132.24C300.73,-132.24 225.05,-132.24 225.05,-132.24 219.05,-132.24 213.05,-126.24 213.05,-120.24 213.05,-120.24 213.05,-101.76 213.05,-101.76 213.05,-95.76 219.05,-89.76 225.05,-89.76 225.05,-89.76 300.73,-89.76 300.73,-89.76 306.73,-89.76 312.73,-95.76 312.73,-101.76 312.73,-101.76 312.73,-120.24 312.73,-120.24 312.73,-126.24 306.73,-132.24 300.73,-132.24"/>
+<text xml:space="preserve" text-anchor="middle" x="262.89" y="-114.15" font-family="Microsoft YaHei" font-size="10.50">二维码内容由打印时</text>
+<text xml:space="preserve" text-anchor="middle" x="262.89" y="-101.55" font-family="Microsoft YaHei" font-size="10.50">的配置决定</text>
+</g>
+<!-- a4&#45;&gt;r4 -->
+<g id="edge4" class="edge">
+<title>a4&#45;&gt;r4</title>
+<path fill="none" stroke="#c0392b" stroke-width="1.2" stroke-dasharray="5,2" d="M116.07,-111C142.37,-111 175.79,-111 203.99,-111"/>
+<polygon fill="#c0392b" stroke="#c0392b" stroke-width="1.2" points="203.75,-113.45 210.75,-111 203.75,-108.55 203.75,-113.45"/>
+<text xml:space="preserve" text-anchor="middle" x="168.3" y="-114" font-family="Microsoft YaHei" font-size="10.00"> 不成立 </text>
+</g>
+<!-- a5 -->
+<g id="node5" class="node">
+<title>a5</title>
+<path fill="#eef3fa" stroke="#3f5b7d" stroke-width="1.1" d="M103.68,-58.24C103.68,-58.24 35.88,-58.24 35.88,-58.24 29.88,-58.24 23.88,-52.24 23.88,-46.24 23.88,-46.24 23.88,-27.76 23.88,-27.76 23.88,-21.76 29.88,-15.76 35.88,-15.76 35.88,-15.76 103.68,-15.76 103.68,-15.76 109.68,-15.76 115.68,-21.76 115.68,-27.76 115.68,-27.76 115.68,-46.24 115.68,-46.24 115.68,-52.24 109.68,-58.24 103.68,-58.24"/>
+<text xml:space="preserve" text-anchor="middle" x="69.78" y="-40.15" font-family="Microsoft YaHei" font-size="10.50">导入清单一定来自</text>
+<text xml:space="preserve" text-anchor="middle" x="69.78" y="-27.55" font-family="Microsoft YaHei" font-size="10.50">标签打印程序</text>
+</g>
+<!-- r5 -->
+<g id="node10" class="node">
+<title>r5</title>
+<path fill="#fff3e6" stroke="#c97b2e" stroke-width="1.1" d="M296.79,-58.24C296.79,-58.24 228.99,-58.24 228.99,-58.24 222.99,-58.24 216.99,-52.24 216.99,-46.24 216.99,-46.24 216.99,-27.76 216.99,-27.76 216.99,-21.76 222.99,-15.76 228.99,-15.76 228.99,-15.76 296.79,-15.76 296.79,-15.76 302.79,-15.76 308.79,-21.76 308.79,-27.76 308.79,-27.76 308.79,-46.24 308.79,-46.24 308.79,-52.24 302.79,-58.24 296.79,-58.24"/>
+<text xml:space="preserve" text-anchor="middle" x="262.89" y="-40.15" font-family="Microsoft YaHei" font-size="10.50">离线导入的表格</text>
+<text xml:space="preserve" text-anchor="middle" x="262.89" y="-27.55" font-family="Microsoft YaHei" font-size="10.50">来源与质量不可控</text>
+</g>
+<!-- a5&#45;&gt;r5 -->
+<g id="edge5" class="edge">
+<title>a5&#45;&gt;r5</title>
+<path fill="none" stroke="#c0392b" stroke-width="1.2" stroke-dasharray="5,2" d="M116.07,-37C143.57,-37 178.85,-37 207.82,-37"/>
+<polygon fill="#c0392b" stroke="#c0392b" stroke-width="1.2" points="207.77,-39.45 214.77,-37 207.77,-34.55 207.77,-39.45"/>
+<text xml:space="preserve" text-anchor="middle" x="168.3" y="-40" font-family="Microsoft YaHei" font-size="10.00"> 不成立 </text>
+</g>
+</g>
+</svg>
+    <figcaption>图 1　V1 的五个隐含假设与真实场景的冲突</figcaption>
+  </figure>
+
+  <p>
+    这张图解释了为什么问题不能靠“再加一个字段”解决：五个假设分别落在数据质量、
+    数据唯一性、二维码内容、导入来源四个不同层面，任何一个环节失守，
+    都会让“按单一主键定位资产”这件事整体失效。
+  </p>
+</div>
+
+<!-- ============ 二、演进 ============ -->
+<div class="section">
+  <h2><span class="no">02</span>讨论过程与关键转折</h2>
+
+  <p>
+    最初的诉求只是“支持多条组件主键同时选中”，再配一个开关选择
+    “同时满足全部主键”还是“任意满足其中一条”。讨论深入后，
+    这个诉求被逐步修正为一条完整的主键链规则。整个过程有五个关键转折：
+  </p>
+
+  <figure>
+    <!-- Generated by graphviz version 16.1.3 (20261206.1658)
+ -->
+<!-- Title: evolution Pages: 1 -->
+<svg style="width:154.7mm;height:auto"
+ viewBox="0.00 0.00 432.00 469.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 454.56)">
+<title>evolution</title>
+<polygon fill="white" stroke="none" points="-14.4,14.4 -14.4,-454.56 417.6,-454.56 417.6,14.4 -14.4,14.4"/>
+<!-- s1 -->
+<g id="node1" class="node">
+<title>s1</title>
+<path fill="#eef3fa" stroke="#3f5b7d" stroke-width="1.1" d="M391.2,-440.16C391.2,-440.16 12,-440.16 12,-440.16 6,-440.16 0,-434.16 0,-428.16 0,-428.16 0,-406.8 0,-406.8 0,-400.8 6,-394.8 12,-394.8 12,-394.8 391.2,-394.8 391.2,-394.8 397.2,-394.8 403.2,-400.8 403.2,-406.8 403.2,-406.8 403.2,-428.16 403.2,-428.16 403.2,-434.16 397.2,-440.16 391.2,-440.16"/>
+<text xml:space="preserve" text-anchor="middle" x="201.6" y="-420.63" font-family="Microsoft YaHei" font-size="10.50">① 起点：多主键诉求</text>
+<text xml:space="preserve" text-anchor="middle" x="201.6" y="-408.03" font-family="Microsoft YaHei" font-size="10.50">支持多字段 + 「同时满足 / 任意满足」开关</text>
+</g>
+<!-- s2 -->
+<g id="node2" class="node">
+<title>s2</title>
+<path fill="#fdf0e4" stroke="#c97b2e" stroke-width="1.1" d="M391.2,-372.8C391.2,-372.8 12,-372.8 12,-372.8 6,-372.8 0,-366.8 0,-360.8 0,-360.8 0,-339.44 0,-339.44 0,-333.44 6,-327.44 12,-327.44 12,-327.44 391.2,-327.44 391.2,-327.44 397.2,-327.44 403.2,-333.44 403.2,-339.44 403.2,-339.44 403.2,-360.8 403.2,-360.8 403.2,-366.8 397.2,-372.8 391.2,-372.8"/>
+<text xml:space="preserve" text-anchor="middle" x="201.6" y="-353.27" font-family="Microsoft YaHei" font-size="10.50">② 加唯一性审查</text>
+<text xml:space="preserve" text-anchor="middle" x="201.6" y="-340.67" font-family="Microsoft YaHei" font-size="10.50">空值、重复必须列出具体行号</text>
+</g>
+<!-- s1&#45;&gt;s2 -->
+<g id="edge1" class="edge">
+<title>s1&#45;&gt;s2</title>
+<path fill="none" stroke="#8fa3ba" stroke-width="1.2" d="M201.6,-394.35C201.6,-390.31 201.6,-386.02 201.6,-381.78"/>
+<polygon fill="#8fa3ba" stroke="#8fa3ba" stroke-width="1.2" points="204.05,-382.04 201.6,-375.04 199.15,-382.04 204.05,-382.04"/>
+</g>
+<!-- s3 -->
+<g id="node3" class="node">
+<title>s3</title>
+<path fill="#fdf0e4" stroke="#c97b2e" stroke-width="1.1" d="M391.2,-305.44C391.2,-305.44 12,-305.44 12,-305.44 6,-305.44 0,-299.44 0,-293.44 0,-293.44 0,-272.08 0,-272.08 0,-266.08 6,-260.08 12,-260.08 12,-260.08 391.2,-260.08 391.2,-260.08 397.2,-260.08 403.2,-266.08 403.2,-272.08 403.2,-272.08 403.2,-293.44 403.2,-293.44 403.2,-299.44 397.2,-305.44 391.2,-305.44"/>
+<text xml:space="preserve" text-anchor="middle" x="201.6" y="-285.91" font-family="Microsoft YaHei" font-size="10.50">③ 逐行兜底</text>
+<text xml:space="preserve" text-anchor="middle" x="201.6" y="-273.31" font-family="Microsoft YaHei" font-size="10.50">空值不等于这条资产盘不了，可退到下一个主键</text>
+</g>
+<!-- s2&#45;&gt;s3 -->
+<g id="edge2" class="edge">
+<title>s2&#45;&gt;s3</title>
+<path fill="none" stroke="#8fa3ba" stroke-width="1.2" d="M201.6,-326.99C201.6,-322.95 201.6,-318.66 201.6,-314.42"/>
+<polygon fill="#8fa3ba" stroke="#8fa3ba" stroke-width="1.2" points="204.05,-314.68 201.6,-307.68 199.15,-314.68 204.05,-314.68"/>
+</g>
+<!-- s4 -->
+<g id="node4" class="node">
+<title>s4</title>
+<path fill="#e7f2ea" stroke="#4b7a5a" stroke-width="1.1" d="M391.2,-238.08C391.2,-238.08 12,-238.08 12,-238.08 6,-238.08 0,-232.08 0,-226.08 0,-226.08 0,-204.72 0,-204.72 0,-198.72 6,-192.72 12,-192.72 12,-192.72 391.2,-192.72 391.2,-192.72 397.2,-192.72 403.2,-198.72 403.2,-204.72 403.2,-204.72 403.2,-226.08 403.2,-226.08 403.2,-232.08 397.2,-238.08 391.2,-238.08"/>
+<text xml:space="preserve" text-anchor="middle" x="201.6" y="-218.55" font-family="Microsoft YaHei" font-size="10.50">④ 取消开关</text>
+<text xml:space="preserve" text-anchor="middle" x="201.6" y="-205.95" font-family="Microsoft YaHei" font-size="10.50">两套规则会打架，只保留用户编辑的优先级链</text>
+</g>
+<!-- s3&#45;&gt;s4 -->
+<g id="edge3" class="edge">
+<title>s3&#45;&gt;s4</title>
+<path fill="none" stroke="#8fa3ba" stroke-width="1.2" d="M201.6,-259.63C201.6,-255.59 201.6,-251.3 201.6,-247.06"/>
+<polygon fill="#8fa3ba" stroke="#8fa3ba" stroke-width="1.2" points="204.05,-247.32 201.6,-240.32 199.15,-247.32 204.05,-247.32"/>
+</g>
+<!-- s5 -->
+<g id="node5" class="node">
+<title>s5</title>
+<path fill="#e7f2ea" stroke="#4b7a5a" stroke-width="1.1" d="M391.2,-170.72C391.2,-170.72 12,-170.72 12,-170.72 6,-170.72 0,-164.72 0,-158.72 0,-158.72 0,-137.36 0,-137.36 0,-131.36 6,-125.36 12,-125.36 12,-125.36 391.2,-125.36 391.2,-125.36 397.2,-125.36 403.2,-131.36 403.2,-137.36 403.2,-137.36 403.2,-158.72 403.2,-158.72 403.2,-164.72 397.2,-170.72 391.2,-170.72"/>
+<text xml:space="preserve" text-anchor="middle" x="201.6" y="-151.19" font-family="Microsoft YaHei" font-size="10.50">⑤ 候选主键取交集</text>
+<text xml:space="preserve" text-anchor="middle" x="201.6" y="-138.59" font-family="Microsoft YaHei" font-size="10.50">先扫二维码，再审查「表格 ∩ 二维码」字段</text>
+</g>
+<!-- s4&#45;&gt;s5 -->
+<g id="edge4" class="edge">
+<title>s4&#45;&gt;s5</title>
+<path fill="none" stroke="#8fa3ba" stroke-width="1.2" d="M201.6,-192.27C201.6,-188.23 201.6,-183.94 201.6,-179.7"/>
+<polygon fill="#8fa3ba" stroke="#8fa3ba" stroke-width="1.2" points="204.05,-179.96 201.6,-172.96 199.15,-179.96 204.05,-179.96"/>
+</g>
+<!-- s6 -->
+<g id="node6" class="node">
+<title>s6</title>
+<path fill="#e7f2ea" stroke="#4b7a5a" stroke-width="1.1" d="M391.2,-103.36C391.2,-103.36 12,-103.36 12,-103.36 6,-103.36 0,-97.36 0,-91.36 0,-91.36 0,-70 0,-70 0,-64 6,-58 12,-58 12,-58 391.2,-58 391.2,-58 397.2,-58 403.2,-64 403.2,-70 403.2,-70 403.2,-91.36 403.2,-91.36 403.2,-97.36 397.2,-103.36 391.2,-103.36"/>
+<text xml:space="preserve" text-anchor="middle" x="201.6" y="-83.83" font-family="Microsoft YaHei" font-size="10.50">⑥ 打印标签端同步</text>
+<text xml:space="preserve" text-anchor="middle" x="201.6" y="-71.23" font-family="Microsoft YaHei" font-size="10.50">支持多主键 + 输出资产二维码主键映射 CSV</text>
+</g>
+<!-- s5&#45;&gt;s6 -->
+<g id="edge5" class="edge">
+<title>s5&#45;&gt;s6</title>
+<path fill="none" stroke="#8fa3ba" stroke-width="1.2" d="M201.6,-124.91C201.6,-120.87 201.6,-116.58 201.6,-112.34"/>
+<polygon fill="#8fa3ba" stroke="#8fa3ba" stroke-width="1.2" points="204.05,-112.6 201.6,-105.6 199.15,-112.6 204.05,-112.6"/>
+</g>
+<!-- s7 -->
+<g id="node7" class="node">
+<title>s7</title>
+<path fill="#1f3a5f" stroke="#1f3a5f" stroke-width="1.1" d="M391.2,-36C391.2,-36 12,-36 12,-36 6,-36 0,-30 0,-24 0,-24 0,-12 0,-12 0,-6 6,0 12,0 12,0 391.2,0 391.2,0 397.2,0 403.2,-6 403.2,-12 403.2,-12 403.2,-24 403.2,-24 403.2,-30 397.2,-36 391.2,-36"/>
+<text xml:space="preserve" text-anchor="middle" x="201.6" y="-14.85" font-family="Microsoft YaHei" font-size="10.50" fill="white">结论：另起 V2，主键模型升级为「按行、按优先级、可审查、可兜底」的主键链</text>
+</g>
+<!-- s6&#45;&gt;s7 -->
+<g id="edge6" class="edge">
+<title>s6&#45;&gt;s7</title>
+<path fill="none" stroke="#8fa3ba" stroke-width="1.2" d="M201.6,-57.77C201.6,-53.58 201.6,-49.15 201.6,-44.85"/>
+<polygon fill="#8fa3ba" stroke="#8fa3ba" stroke-width="1.2" points="204.05,-45.12 201.6,-38.12 199.15,-45.12 204.05,-45.12"/>
+</g>
+</g>
+</svg>
+    <figcaption>图 2　方案演进路线：从多主键诉求到 V2 主键链</figcaption>
+  </figure>
+
+  <h3>2.1　起点：单一固定主键在离线场景下不可靠</h3>
+  <p>
+    多选主键本身并不难，难的是“选中的主键能不能真正定位到唯一一条资产”。
+    如果主键字段本身存在重复值，扫一次码就可能匹配到多条记录，
+    后续的拍照留证和导出都会错位。因此讨论很快从“能不能多选”，
+    转向“凭什么可以当主键”。
+  </p>
+
+  <h3>2.2　转折一：选主键之前必须先做唯一性审查</h3>
+  <p>
+    主键必须满足“非空 + 唯一”。审查不能只给一个总数，而要能定位到具体数据：
+    空值有哪些行、重复值分成几组、每组包含哪些行。审查结果还需要能带离手机，
+    因此支持导出 CSV 或 XLSX，既可以保存到 Download，也可以直接分享。
+  </p>
+  <p>
+    这里同时确立了一条关键约束：<strong>不自动豁免财政编号、资产编号</strong>。
+    原因是 App 离线运行，导入表格的来源不可控，所有字段必须一视同仁地严格校验。
+    比较口径为：空值与仅空格不合格；去掉首尾空格后比较，内部空格保留；
+    其余按原文精确比较，大小写不转换。
+  </p>
+
+  <h3>2.3　转折二：空值不等于这条资产盘不了</h3>
+  <p>
+    一个典型场景改变了整个模型：资产编号为空，但财政编号可用，
+    这条资产依然应该能扫码盘点。也就是说，不能要求整张表统一使用同一个主键，
+    而应让<strong>每一行资产自己去找第一个可用的主键</strong>。
+    这直接催生了“主键链 + 逐行兜底”的规则。
+  </p>
+
+  <h3>2.4　转折三：取消“同时满足 / 任意满足”开关</h3>
+  <p>
+    原计划的开关与优先级链是两套并行规则：前者决定“怎么算匹配成功”，
+    后者决定“先用哪个字段”。两者叠加会互相冲突，用户也难以判断当前到底按哪套逻辑运行。
+    最终决定取消开关，只保留一套规则——用户编辑的优先级主键链。
+    “任意满足”在语义上，本来就是“按优先级取第一个可用的主键”。
+  </p>
+
+  <h3>2.5　转折四：候选主键必须与二维码字段取交集</h3>
+  <p>
+    能匹配几个组件，不单由导入的 Excel 或 CSV 决定，还要看二维码里实际带了哪些数据。
+    表格里有、二维码里没有的字段，不能作为主键。由此确定：
+    <strong>候选主键 = 导入表格字段 ∩ 二维码实际解析字段</strong>。
+    这也把流程从“先扫资产、再检查字段”反转为“先扫二维码、再审查可匹配字段”。
+  </p>
+  <p>
+    讨论的最后一步是打印标签端：它当前只允许配置一个主键，与主键链不兼容，
+    必须同步支持多主键，并输出「资产二维码主键映射.csv」，
+    否则中文主键在二维码里变成 <code>AK...</code> 哈希后，App 无法还原原值。
+  </p>
+</div>
+
+<!-- ============ 三、核心机制 ============ -->
+<div class="section">
+  <h2><span class="no">03</span>V2 的核心机制：逐行主键兜底</h2>
+
+  <p>
+    图 3 是 V2 与 V1 最本质的区别。V1 在整表范围选一个主键，
+    V2 对每一行资产独立走一遍主键链：空值跳过、唯一即用、重复则弹框由用户决定。
+  </p>
+
+  <figure>
+    <!-- Generated by graphviz version 16.1.3 (20261206.1658)
+ -->
+<!-- Title: fallback Pages: 1 -->
+<svg style="width:143.4mm;height:auto"
+ viewBox="0.00 0.00 371.00 590.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 575.6)">
+<title>fallback</title>
+<polygon fill="white" stroke="none" points="-14.4,14.4 -14.4,-575.6 356.24,-575.6 356.24,14.4 -14.4,14.4"/>
+<!-- start -->
+<g id="node1" class="node">
+<title>start</title>
+<path fill="#1f3a5f" stroke="#1f3a5f" stroke-width="1.1" d="M83.74,-561.2C83.74,-561.2 31.69,-561.2 31.69,-561.2 25.69,-561.2 19.69,-555.2 19.69,-549.2 19.69,-549.2 19.69,-537.2 19.69,-537.2 19.69,-531.2 25.69,-525.2 31.69,-525.2 31.69,-525.2 83.74,-525.2 83.74,-525.2 89.74,-525.2 95.74,-531.2 95.74,-537.2 95.74,-537.2 95.74,-549.2 95.74,-549.2 95.74,-555.2 89.74,-561.2 83.74,-561.2"/>
+<text xml:space="preserve" text-anchor="middle" x="57.71" y="-540.05" font-family="Microsoft YaHei" font-size="10.50" fill="white">读取一行资产</text>
+</g>
+<!-- next -->
+<g id="node2" class="node">
+<title>next</title>
+<path fill="#eef3fa" stroke="#3f5b7d" stroke-width="1.1" d="M103.43,-486.12C103.43,-486.12 12,-486.12 12,-486.12 6,-486.12 0,-480.12 0,-474.12 0,-474.12 0,-462.12 0,-462.12 0,-456.12 6,-450.12 12,-450.12 12,-450.12 103.43,-450.12 103.43,-450.12 109.43,-450.12 115.43,-456.12 115.43,-462.12 115.43,-462.12 115.43,-474.12 115.43,-474.12 115.43,-480.12 109.43,-486.12 103.43,-486.12"/>
+<text xml:space="preserve" text-anchor="middle" x="57.71" y="-464.97" font-family="Microsoft YaHei" font-size="10.50">取主键链中的下一个字段</text>
+</g>
+<!-- start&#45;&gt;next -->
+<g id="edge1" class="edge">
+<title>start&#45;&gt;next</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M57.71,-524.88C57.71,-516.03 57.71,-505.07 57.71,-495.21"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="60.16,-495.23 57.71,-488.23 55.26,-495.23 60.16,-495.23"/>
+</g>
+<!-- empty -->
+<g id="node3" class="node">
+<title>empty</title>
+<polygon fill="#fff3e0" stroke="#c97b2e" stroke-width="1.1" points="214.71,-496.2 172.46,-468.12 214.71,-440.04 256.97,-468.12 214.71,-496.2"/>
+<text xml:space="preserve" text-anchor="middle" x="214.71" y="-471.27" font-family="Microsoft YaHei" font-size="10.50">字段为空</text>
+<text xml:space="preserve" text-anchor="middle" x="214.71" y="-458.67" font-family="Microsoft YaHei" font-size="10.50">或仅空格？</text>
+</g>
+<!-- next&#45;&gt;empty -->
+<g id="edge2" class="edge">
+<title>next&#45;&gt;empty</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M115.97,-468.12C131.74,-468.12 147.5,-468.12 163.27,-468.12"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="162.85,-470.57 169.85,-468.12 162.85,-465.67 162.85,-470.57"/>
+</g>
+<!-- record -->
+<g id="node4" class="node">
+<title>record</title>
+<path fill="#fdf0e4" stroke="#3f5b7d" stroke-width="1.1" d="M301.86,-390.56C301.86,-390.56 265.56,-390.56 265.56,-390.56 259.56,-390.56 253.56,-384.56 253.56,-378.56 253.56,-378.56 253.56,-366.56 253.56,-366.56 253.56,-360.56 259.56,-354.56 265.56,-354.56 265.56,-354.56 301.86,-354.56 301.86,-354.56 307.86,-354.56 313.86,-360.56 313.86,-366.56 313.86,-366.56 313.86,-378.56 313.86,-378.56 313.86,-384.56 307.86,-390.56 301.86,-390.56"/>
+<text xml:space="preserve" text-anchor="middle" x="283.71" y="-369.41" font-family="Microsoft YaHei" font-size="10.50">记录空值</text>
+</g>
+<!-- empty&#45;&gt;record -->
+<g id="edge3" class="edge">
+<title>empty&#45;&gt;record</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M228.34,-448.64C239.04,-434.13 254.02,-413.82 265.7,-397.98"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="267.64,-399.48 269.82,-392.4 263.69,-396.58 267.64,-399.48"/>
+<text xml:space="preserve" text-anchor="middle" x="259.28" y="-417.49" font-family="Microsoft YaHei" font-size="9.50" fill="#c0392b"> 是 </text>
+</g>
+<!-- dup -->
+<g id="node5" class="node">
+<title>dup</title>
+<polygon fill="#fff3e0" stroke="#c97b2e" stroke-width="1.1" points="166.71,-400.64 116.58,-372.56 166.71,-344.48 216.84,-372.56 166.71,-400.64"/>
+<text xml:space="preserve" text-anchor="middle" x="166.71" y="-375.71" font-family="Microsoft YaHei" font-size="10.50">去首尾空格后</text>
+<text xml:space="preserve" text-anchor="middle" x="166.71" y="-363.11" font-family="Microsoft YaHei" font-size="10.50">是否重复？</text>
+</g>
+<!-- empty&#45;&gt;dup -->
+<g id="edge4" class="edge">
+<title>empty&#45;&gt;dup</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M197.85,-450.82C191.38,-443.74 184.45,-435.03 179.84,-426.04 176.82,-420.17 174.47,-413.56 172.65,-407.07"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="175.1,-406.77 171.02,-400.58 170.35,-407.97 175.1,-406.77"/>
+<text xml:space="preserve" text-anchor="middle" x="185.78" y="-417.49" font-family="Microsoft YaHei" font-size="9.50" fill="#2e7d5b"> 否 </text>
+</g>
+<!-- none -->
+<g id="node8" class="node">
+<title>none</title>
+<polygon fill="#eaf1eb" stroke="#4b7a5a" stroke-width="1.1" points="291.71,-305.08 241.58,-277 291.71,-248.92 341.84,-277 291.71,-305.08"/>
+<text xml:space="preserve" text-anchor="middle" x="291.71" y="-280.15" font-family="Microsoft YaHei" font-size="10.50">主键链还有</text>
+<text xml:space="preserve" text-anchor="middle" x="291.71" y="-267.55" font-family="Microsoft YaHei" font-size="10.50">下一个字段？</text>
+</g>
+<!-- record&#45;&gt;none -->
+<g id="edge5" class="edge">
+<title>record&#45;&gt;none</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M285.18,-354.4C286.17,-342.78 287.52,-327.02 288.73,-312.83"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="291.17,-313.09 289.33,-305.9 286.29,-312.67 291.17,-313.09"/>
+</g>
+<!-- ask -->
+<g id="node6" class="node">
+<title>ask</title>
+<path fill="#fdf0e4" stroke="#3f5b7d" stroke-width="1.1" d="M200.61,-298.24C200.61,-298.24 132.81,-298.24 132.81,-298.24 126.81,-298.24 120.81,-292.24 120.81,-286.24 120.81,-286.24 120.81,-267.76 120.81,-267.76 120.81,-261.76 126.81,-255.76 132.81,-255.76 132.81,-255.76 200.61,-255.76 200.61,-255.76 206.61,-255.76 212.61,-261.76 212.61,-267.76 212.61,-267.76 212.61,-286.24 212.61,-286.24 212.61,-292.24 206.61,-298.24 200.61,-298.24"/>
+<text xml:space="preserve" text-anchor="middle" x="166.71" y="-280.15" font-family="Microsoft YaHei" font-size="10.50">弹框：是否继续用</text>
+<text xml:space="preserve" text-anchor="middle" x="166.71" y="-267.55" font-family="Microsoft YaHei" font-size="10.50">后续主键验证？</text>
+</g>
+<!-- dup&#45;&gt;ask -->
+<g id="edge6" class="edge">
+<title>dup&#45;&gt;ask</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M166.71,-343.99C166.71,-332.4 166.71,-318.89 166.71,-307.13"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="169.16,-307.2 166.71,-300.2 164.26,-307.2 169.16,-307.2"/>
+<text xml:space="preserve" text-anchor="middle" x="172.65" y="-321.93" font-family="Microsoft YaHei" font-size="9.50" fill="#c0392b"> 是 </text>
+</g>
+<!-- use -->
+<g id="node9" class="node">
+<title>use</title>
+<path fill="#e7f2ea" stroke="#4b7a5a" stroke-width="1.1" d="M101.8,-199.44C101.8,-199.44 57.62,-199.44 57.62,-199.44 51.62,-199.44 45.63,-193.44 45.63,-187.44 45.63,-187.44 45.63,-175.44 45.63,-175.44 45.63,-169.44 51.63,-163.44 57.63,-163.44 57.63,-163.44 101.8,-163.44 101.8,-163.44 107.8,-163.44 113.8,-169.44 113.8,-175.44 113.8,-175.44 113.8,-187.44 113.8,-187.44 113.8,-193.44 107.8,-199.44 101.8,-199.44"/>
+<text xml:space="preserve" text-anchor="middle" x="79.71" y="-178.29" font-family="Microsoft YaHei" font-size="10.50">该主键可用</text>
+</g>
+<!-- dup&#45;&gt;use -->
+<g id="edge7" class="edge">
+<title>dup&#45;&gt;use</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M143.89,-357.03C127.35,-345.17 106,-326.86 94.84,-305.08 79.17,-274.51 77.19,-234.2 77.9,-208.3"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="80.34,-208.53 78.17,-201.44 75.44,-208.33 80.34,-208.53"/>
+<text xml:space="preserve" text-anchor="middle" x="100.78" y="-274.15" font-family="Microsoft YaHei" font-size="9.50" fill="#2e7d5b"> 否 </text>
+</g>
+<!-- choose -->
+<g id="node7" class="node">
+<title>choose</title>
+<polygon fill="#fff3e0" stroke="#c97b2e" stroke-width="1.1" points="199.71,-209.52 165.33,-181.44 199.71,-153.36 234.09,-181.44 199.71,-209.52"/>
+<text xml:space="preserve" text-anchor="middle" x="199.71" y="-184.59" font-family="Microsoft YaHei" font-size="10.50">用户选择</text>
+<text xml:space="preserve" text-anchor="middle" x="199.71" y="-171.99" font-family="Microsoft YaHei" font-size="10.50">继续？</text>
+</g>
+<!-- ask&#45;&gt;choose -->
+<g id="edge8" class="edge">
+<title>ask&#45;&gt;choose</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M174.04,-255.24C178.54,-242.46 184.39,-225.88 189.37,-211.77"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="191.61,-212.78 191.63,-205.36 186.99,-211.15 191.61,-212.78"/>
+</g>
+<!-- choose&#45;&gt;none -->
+<g id="edge9" class="edge">
+<title>choose&#45;&gt;none</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M214.39,-197.65C224.55,-208.15 238.41,-222.43 250.71,-234.92 256.32,-240.61 262.39,-246.72 268.09,-252.44"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="266.25,-254.06 272.93,-257.28 269.71,-250.6 266.25,-254.06"/>
+<text xml:space="preserve" text-anchor="middle" x="260.21" y="-226.37" font-family="Microsoft YaHei" font-size="9.50" fill="#2e7d5b"> 继续 </text>
+</g>
+<!-- fail -->
+<g id="node12" class="node">
+<title>fail</title>
+<path fill="#fdecec" stroke="#c0392b" stroke-width="1.1" d="M293.55,-113.96C293.55,-113.96 217.88,-113.96 217.88,-113.96 211.88,-113.96 205.88,-107.96 205.88,-101.96 205.88,-101.96 205.88,-83.48 205.88,-83.48 205.88,-77.48 211.88,-71.48 217.88,-71.48 217.88,-71.48 293.55,-71.48 293.55,-71.48 299.55,-71.48 305.55,-77.48 305.55,-83.48 305.55,-83.48 305.55,-101.96 305.55,-101.96 305.55,-107.96 299.55,-113.96 293.55,-113.96"/>
+<text xml:space="preserve" text-anchor="middle" x="255.71" y="-95.87" font-family="Microsoft YaHei" font-size="10.50">该行本次无法盘点</text>
+<text xml:space="preserve" text-anchor="middle" x="255.71" y="-83.27" font-family="Microsoft YaHei" font-size="10.50">修正数据后重新导入</text>
+</g>
+<!-- choose&#45;&gt;fail -->
+<g id="edge10" class="edge">
+<title>choose&#45;&gt;fail</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M211.32,-162.47C218.94,-150.67 229.06,-134.99 237.72,-121.58"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="239.71,-123.02 241.45,-115.81 235.59,-120.36 239.71,-123.02"/>
+<text xml:space="preserve" text-anchor="middle" x="249.35" y="-130.81" font-family="Microsoft YaHei" font-size="9.50" fill="#c0392b"> 不再继续 </text>
+</g>
+<!-- none&#45;&gt;next -->
+<g id="edge11" class="edge">
+<title>none&#45;&gt;next</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M264.94,-290.49C253.37,-295.54 239.56,-301.1 226.71,-305.08 166.24,-323.81 132.48,-297.7 89.84,-344.48 65.59,-371.08 59.21,-413.73 57.77,-441.08"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="55.32,-440.97 57.51,-448.06 60.22,-441.15 55.32,-440.97"/>
+<text xml:space="preserve" text-anchor="middle" x="95.78" y="-369.71" font-family="Microsoft YaHei" font-size="9.50" fill="#2e7d5b"> 有 </text>
+</g>
+<!-- none&#45;&gt;fail -->
+<g id="edge12" class="edge">
+<title>none&#45;&gt;fail</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M290.93,-248.96C289.45,-218.85 285.15,-169 272.71,-127.96 272.11,-125.96 271.39,-123.93 270.6,-121.92"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="272.98,-121.24 267.95,-115.8 268.49,-123.19 272.98,-121.24"/>
+<text xml:space="preserve" text-anchor="middle" x="297.21" y="-178.59" font-family="Microsoft YaHei" font-size="9.50" fill="#c0392b"> 没有 </text>
+</g>
+<!-- match -->
+<g id="node10" class="node">
+<title>match</title>
+<path fill="#eef3fa" stroke="#3f5b7d" stroke-width="1.1" d="M113.61,-110.72C113.61,-110.72 45.81,-110.72 45.81,-110.72 39.81,-110.72 33.81,-104.72 33.81,-98.72 33.81,-98.72 33.81,-86.72 33.81,-86.72 33.81,-80.72 39.81,-74.72 45.81,-74.72 45.81,-74.72 113.61,-74.72 113.61,-74.72 119.61,-74.72 125.61,-80.72 125.61,-86.72 125.61,-86.72 125.61,-98.72 125.61,-98.72 125.61,-104.72 119.61,-110.72 113.61,-110.72"/>
+<text xml:space="preserve" text-anchor="middle" x="79.71" y="-89.57" font-family="Microsoft YaHei" font-size="10.50">按该主键匹配资产</text>
+</g>
+<!-- use&#45;&gt;match -->
+<g id="edge13" class="edge">
+<title>use&#45;&gt;match</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M79.71,-162.89C79.71,-150.55 79.71,-133.82 79.71,-119.91"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="82.16,-119.91 79.71,-112.91 77.26,-119.91 82.16,-119.91"/>
+</g>
+<!-- endn -->
+<g id="node11" class="node">
+<title>endn</title>
+<path fill="#1f3a5f" stroke="#1f3a5f" stroke-width="1.1" d="M105.74,-42.48C105.74,-42.48 53.69,-42.48 53.69,-42.48 47.69,-42.48 41.69,-36.48 41.69,-30.48 41.69,-30.48 41.69,-12 41.69,-12 41.69,-6 47.69,0 53.69,0 53.69,0 105.74,0 105.74,0 111.74,0 117.74,-6 117.74,-12 117.74,-12 117.74,-30.48 117.74,-30.48 117.74,-36.48 111.74,-42.48 105.74,-42.48"/>
+<text xml:space="preserve" text-anchor="middle" x="79.71" y="-24.39" font-family="Microsoft YaHei" font-size="10.50" fill="white">进入资产详情</text>
+<text xml:space="preserve" text-anchor="middle" x="79.71" y="-11.79" font-family="Microsoft YaHei" font-size="10.50" fill="white">拍照留证</text>
+</g>
+<!-- match&#45;&gt;endn -->
+<g id="edge14" class="edge">
+<title>match&#45;&gt;endn</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M79.71,-74.19C79.71,-67.22 79.71,-59.02 79.71,-51.21"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="82.16,-51.65 79.71,-44.65 77.26,-51.65 82.16,-51.65"/>
+</g>
+</g>
+</svg>
+    <figcaption>图 3　逐行主键兜底流程：一行资产如何找到可用主键</figcaption>
+  </figure>
+
+  <h3>3.1　判定口径</h3>
+  <table>
+    <thead><tr><th style="width:26%">项目</th><th>规则</th></tr></thead>
+    <tbody>
+      <tr><td class="key">空值</td><td>字段为空，或仅包含空格，均判定为不合格。</td></tr>
+      <tr><td class="key">重复</td><td>去掉首尾空格后比较；相同即重复，大小写不同不算重复。</td></tr>
+      <tr><td class="key">主键顺序</td><td>由用户编辑，决定每一行尝试字段的先后。</td></tr>
+      <tr><td class="key">遇到重复</td><td>必须弹框提示，由用户决定是否继续用后续主键，不能静默跳过。</td></tr>
+      <tr><td class="key">全部不可用</td><td>该行本次无法盘点，明确提示，待修正数据后重新导入。</td></tr>
+      <tr><td class="key">第二主键组</td><td>只审查第一主键有问题的行，避免被整表重复数据淹没。</td></tr>
+      <tr><td class="key">问题展示</td><td>按行聚合：一行只显示一次行号，该行所有问题项横向排列；全部展示，不截断。</td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.2　为什么必须“逐行”而不是“整表”</h3>
+  <p>
+    整表统一主键的前提是“所有行在同一个字段上都可用”。真实数据里，
+    同一个字段在 A 部门完整、在 B 部门大面积缺失；在某个批次唯一、
+    在另一个批次重复。若按整表判断，个别问题行就会否决全表，
+    用户只能反复修数据、反复重导。
+  </p>
+  <p>
+    逐行兜底把失败范围收敛到“确实无可用主键的那几行”，其余资产照常盘点，
+    并在采集结果中明确标记这些行，便于事后补盘。
+  </p>
+</div>
+
+<!-- ============ 四、总流程 ============ -->
+<div class="section">
+  <h2><span class="no">04</span>盘点总流程：先审后扫</h2>
+
+  <p>
+    主键模型改变后，扫码流程也随之反转。V1 是“先扫到资产、再检查字段”；
+    V2 是“先扫二维码、确认哪些字段可匹配、审查通过后再进入资产匹配”。
+  </p>
+
+  <figure>
+    <!-- Generated by graphviz version 16.1.3 (20261206.1658)
+ -->
+<!-- Title: scan Pages: 1 -->
+<svg style="width:100.0mm;height:auto"
+ viewBox="0.00 0.00 325.00 546.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 531.64)">
+<title>scan</title>
+<polygon fill="white" stroke="none" points="-14.4,14.4 -14.4,-531.64 310.84,-531.64 310.84,14.4 -14.4,14.4"/>
+<!-- imp -->
+<g id="node1" class="node">
+<title>imp</title>
+<path fill="#1f3a5f" stroke="#1f3a5f" stroke-width="1.1" d="M139.3,-517.24C139.3,-517.24 87.25,-517.24 87.25,-517.24 81.25,-517.24 75.25,-511.24 75.25,-505.24 75.25,-505.24 75.25,-493.24 75.25,-493.24 75.25,-487.24 81.25,-481.24 87.25,-481.24 87.25,-481.24 139.3,-481.24 139.3,-481.24 145.3,-481.24 151.3,-487.24 151.3,-493.24 151.3,-493.24 151.3,-505.24 151.3,-505.24 151.3,-511.24 145.3,-517.24 139.3,-517.24"/>
+<text xml:space="preserve" text-anchor="middle" x="113.28" y="-496.09" font-family="Microsoft YaHei" font-size="10.50" fill="white">导入资产清单</text>
+</g>
+<!-- scan -->
+<g id="node2" class="node">
+<title>scan</title>
+<path fill="#eef3fa" stroke="#3f5b7d" stroke-width="1.1" d="M151.11,-454.24C151.11,-454.24 75.44,-454.24 75.44,-454.24 69.44,-454.24 63.44,-448.24 63.44,-442.24 63.44,-442.24 63.44,-423.76 63.44,-423.76 63.44,-417.76 69.44,-411.76 75.44,-411.76 75.44,-411.76 151.11,-411.76 151.11,-411.76 157.11,-411.76 163.11,-417.76 163.11,-423.76 163.11,-423.76 163.11,-442.24 163.11,-442.24 163.11,-448.24 157.11,-454.24 151.11,-454.24"/>
+<text xml:space="preserve" text-anchor="middle" x="113.28" y="-436.15" font-family="Microsoft YaHei" font-size="10.50">扫描二维码</text>
+<text xml:space="preserve" text-anchor="middle" x="113.28" y="-423.55" font-family="Microsoft YaHei" font-size="10.50">解析实际包含的字段</text>
+</g>
+<!-- imp&#45;&gt;scan -->
+<g id="edge1" class="edge">
+<title>imp&#45;&gt;scan</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M113.28,-481.02C113.28,-475.4 113.28,-469 113.28,-462.77"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="115.73,-463.13 113.28,-456.13 110.83,-463.13 115.73,-463.13"/>
+</g>
+<!-- inter -->
+<g id="node3" class="node">
+<title>inter</title>
+<path fill="#eef3fa" stroke="#3f5b7d" stroke-width="1.1" d="M179.01,-384.76C179.01,-384.76 47.54,-384.76 47.54,-384.76 41.54,-384.76 35.54,-378.76 35.54,-372.76 35.54,-372.76 35.54,-360.76 35.54,-360.76 35.54,-354.76 41.54,-348.76 47.54,-348.76 47.54,-348.76 179.01,-348.76 179.01,-348.76 185.01,-348.76 191.01,-354.76 191.01,-360.76 191.01,-360.76 191.01,-372.76 191.01,-372.76 191.01,-378.76 185.01,-384.76 179.01,-384.76"/>
+<text xml:space="preserve" text-anchor="middle" x="113.28" y="-363.61" font-family="Microsoft YaHei" font-size="10.50">候选主键 = 表格字段 ∩ 二维码字段</text>
+</g>
+<!-- scan&#45;&gt;inter -->
+<g id="edge2" class="edge">
+<title>scan&#45;&gt;inter</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M113.28,-411.32C113.28,-405.6 113.28,-399.33 113.28,-393.37"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="115.73,-393.62 113.28,-386.62 110.83,-393.62 115.73,-393.62"/>
+</g>
+<!-- audit -->
+<g id="node4" class="node">
+<title>audit</title>
+<path fill="#eef3fa" stroke="#3f5b7d" stroke-width="1.1" d="M175.03,-321.76C175.03,-321.76 51.52,-321.76 51.52,-321.76 45.52,-321.76 39.52,-315.76 39.52,-309.76 39.52,-309.76 39.52,-297.76 39.52,-297.76 39.52,-291.76 45.52,-285.76 51.52,-285.76 51.52,-285.76 175.03,-285.76 175.03,-285.76 181.03,-285.76 187.03,-291.76 187.03,-297.76 187.03,-297.76 187.03,-309.76 187.03,-309.76 187.03,-315.76 181.03,-321.76 175.03,-321.76"/>
+<text xml:space="preserve" text-anchor="middle" x="113.28" y="-300.61" font-family="Microsoft YaHei" font-size="10.50">主键审查：空值 / 重复 / 具体行号</text>
+</g>
+<!-- inter&#45;&gt;audit -->
+<g id="edge3" class="edge">
+<title>inter&#45;&gt;audit</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M113.28,-348.44C113.28,-342.86 113.28,-336.54 113.28,-330.48"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="115.73,-330.57 113.28,-323.57 110.83,-330.57 115.73,-330.57"/>
+</g>
+<!-- ok -->
+<g id="node5" class="node">
+<title>ok</title>
+<polygon fill="#eaf1eb" stroke="#4b7a5a" stroke-width="1.1" points="113.28,-258.76 67.84,-240.76 113.28,-222.76 158.71,-240.76 113.28,-258.76"/>
+<text xml:space="preserve" text-anchor="middle" x="113.28" y="-237.61" font-family="Microsoft YaHei" font-size="10.50">唯一且无空值？</text>
+</g>
+<!-- audit&#45;&gt;ok -->
+<g id="edge4" class="edge">
+<title>audit&#45;&gt;ok</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M113.28,-285.44C113.28,-279.95 113.28,-273.76 113.28,-267.79"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="115.73,-268 113.28,-261 110.83,-268 115.73,-268"/>
+</g>
+<!-- plan -->
+<g id="node6" class="node">
+<title>plan</title>
+<path fill="#e7f2ea" stroke="#4b7a5a" stroke-width="1.1" d="M116.55,-182.12C116.55,-182.12 12,-182.12 12,-182.12 6,-182.12 0,-176.12 0,-170.12 0,-170.12 0,-158.12 0,-158.12 0,-152.12 6,-146.12 12,-146.12 12,-146.12 116.55,-146.12 116.55,-146.12 122.55,-146.12 128.55,-152.12 128.55,-158.12 128.55,-158.12 128.55,-170.12 128.55,-170.12 128.55,-176.12 122.55,-182.12 116.55,-182.12"/>
+<text xml:space="preserve" text-anchor="middle" x="64.28" y="-160.97" font-family="Microsoft YaHei" font-size="10.50">生成逐行主键链 → 匹配资产</text>
+</g>
+<!-- ok&#45;&gt;plan -->
+<g id="edge5" class="edge">
+<title>ok&#45;&gt;plan</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M104.29,-226.07C97.61,-215.89 88.31,-201.73 80.36,-189.62"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="82.42,-188.3 76.53,-183.79 78.33,-190.99 82.42,-188.3"/>
+<text xml:space="preserve" text-anchor="middle" x="99.1" y="-201.21" font-family="Microsoft YaHei" font-size="9.50" fill="#2e7d5b"> 是 </text>
+</g>
+<!-- fix1 -->
+<g id="node9" class="node">
+<title>fix1</title>
+<path fill="#fdecec" stroke="#c0392b" stroke-width="1.1" d="M245.11,-185.36C245.11,-185.36 169.44,-185.36 169.44,-185.36 163.44,-185.36 157.44,-179.36 157.44,-173.36 157.44,-173.36 157.44,-154.88 157.44,-154.88 157.44,-148.88 163.44,-142.88 169.44,-142.88 169.44,-142.88 245.11,-142.88 245.11,-142.88 251.11,-142.88 257.11,-148.88 257.11,-154.88 257.11,-154.88 257.11,-173.36 257.11,-173.36 257.11,-179.36 251.11,-185.36 245.11,-185.36"/>
+<text xml:space="preserve" text-anchor="middle" x="207.28" y="-167.27" font-family="Microsoft YaHei" font-size="10.50">本次不盘这些问题行</text>
+<text xml:space="preserve" text-anchor="middle" x="207.28" y="-154.67" font-family="Microsoft YaHei" font-size="10.50">修正数据后重新导入</text>
+</g>
+<!-- ok&#45;&gt;fix1 -->
+<g id="edge6" class="edge">
+<title>ok&#45;&gt;fix1</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M127.96,-228.1C140.43,-218.2 158.78,-203.62 174.7,-190.99"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="176.08,-193.02 180.04,-186.75 173.03,-189.18 176.08,-193.02"/>
+<text xml:space="preserve" text-anchor="middle" x="169.03" y="-201.21" font-family="Microsoft YaHei" font-size="9.50" fill="#c0392b"> 否 </text>
+</g>
+<!-- photo -->
+<g id="node7" class="node">
+<title>photo</title>
+<path fill="#eef3fa" stroke="#3f5b7d" stroke-width="1.1" d="M82.43,-102.24C82.43,-102.24 46.12,-102.24 46.12,-102.24 40.12,-102.24 34.12,-96.24 34.12,-90.24 34.12,-90.24 34.12,-78.24 34.12,-78.24 34.12,-72.24 40.12,-66.24 46.12,-66.24 46.12,-66.24 82.43,-66.24 82.43,-66.24 88.43,-66.24 94.43,-72.24 94.43,-78.24 94.43,-78.24 94.43,-90.24 94.43,-90.24 94.43,-96.24 88.43,-102.24 82.43,-102.24"/>
+<text xml:space="preserve" text-anchor="middle" x="64.28" y="-81.09" font-family="Microsoft YaHei" font-size="10.50">拍照留证</text>
+</g>
+<!-- plan&#45;&gt;photo -->
+<g id="edge9" class="edge">
+<title>plan&#45;&gt;photo</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M64.28,-145.84C64.28,-135.72 64.28,-122.75 64.28,-111.41"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="66.73,-111.41 64.28,-104.41 61.83,-111.41 66.73,-111.41"/>
+</g>
+<!-- exp -->
+<g id="node8" class="node">
+<title>exp</title>
+<path fill="#eef3fa" stroke="#3f5b7d" stroke-width="1.1" d="M114.07,-36C114.07,-36 14.48,-36 14.48,-36 8.48,-36 2.48,-30 2.48,-24 2.48,-24 2.48,-12 2.48,-12 2.48,-6 8.48,0 14.48,0 14.48,0 114.07,0 114.07,0 120.07,0 126.07,-6 126.07,-12 126.07,-12 126.07,-24 126.07,-24 126.07,-30 120.07,-36 114.07,-36"/>
+<text xml:space="preserve" text-anchor="middle" x="64.28" y="-14.85" font-family="Microsoft YaHei" font-size="10.50">写入采集记录 / 导出采集包</text>
+</g>
+<!-- photo&#45;&gt;exp -->
+<g id="edge10" class="edge">
+<title>photo&#45;&gt;exp</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M64.28,-66.02C64.28,-59.54 64.28,-52.02 64.28,-44.92"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="66.73,-44.93 64.28,-37.93 61.83,-44.93 66.73,-44.93"/>
+</g>
+<!-- fix2 -->
+<g id="node10" class="node">
+<title>fix2</title>
+<path fill="#fdf0e4" stroke="#c97b2e" stroke-width="1.1" d="M233.3,-105.48C233.3,-105.48 181.25,-105.48 181.25,-105.48 175.25,-105.48 169.25,-99.48 169.25,-93.48 169.25,-93.48 169.25,-75 169.25,-75 169.25,-69 175.25,-63 181.25,-63 181.25,-63 233.3,-63 233.3,-63 239.3,-63 245.3,-69 245.3,-75 245.3,-75 245.3,-93.48 245.3,-93.48 245.3,-99.48 239.3,-105.48 233.3,-105.48"/>
+<text xml:space="preserve" text-anchor="middle" x="207.28" y="-87.39" font-family="Microsoft YaHei" font-size="10.50">配置第二主键</text>
+<text xml:space="preserve" text-anchor="middle" x="207.28" y="-74.79" font-family="Microsoft YaHei" font-size="10.50">只审查问题行</text>
+</g>
+<!-- fix1&#45;&gt;fix2 -->
+<g id="edge7" class="edge">
+<title>fix1&#45;&gt;fix2</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" d="M207.28,-142.66C207.28,-133.96 207.28,-123.67 207.28,-114.21"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="209.73,-114.5 207.28,-107.5 204.83,-114.5 209.73,-114.5"/>
+<text xml:space="preserve" text-anchor="middle" x="213.21" y="-121.33" font-family="Microsoft YaHei" font-size="9.50"> 或 </text>
+</g>
+<!-- fix2&#45;&gt;audit -->
+<g id="edge8" class="edge">
+<title>fix2&#45;&gt;audit</title>
+<path fill="none" stroke="#5b6c82" stroke-width="1.1" stroke-dasharray="5,2" d="M240.13,-105.97C252.29,-115.56 264.71,-128.13 271.27,-142.88 278.95,-160.13 279.72,-168.48 271.27,-185.36 248.69,-230.49 199.6,-262.61 162.09,-281.72"/>
+<polygon fill="#5b6c82" stroke="#5b6c82" stroke-width="1.1" points="161.42,-279.32 156.24,-284.63 163.6,-283.71 161.42,-279.32"/>
+<text xml:space="preserve" text-anchor="middle" x="279.81" y="-201.21" font-family="Microsoft YaHei" font-size="9.50"> 重新审查 </text>
+</g>
+</g>
+</svg>
+    <figcaption>图 4　盘点总流程：导入清单 → 扫描二维码 → 字段审查 → 匹配与留证</figcaption>
+  </figure>
+
+  <h3>4.1　前置条件</h3>
+  <ul>
+    <li>必须先导入资产清单；没有清单时，不允许扫码采集，也看不到采集记录。</li>
+    <li>重新导入清单时，必须清空旧主键配置、旧二维码字段与旧映射，不能残留上一次的数据。</li>
+    <li>中文主键必须通过标签工具导出的「资产二维码主键映射.csv」还原，否则 App 只能看到哈希值。</li>
+  </ul>
+
+  <h3>4.2　审查不通过时的两条路</h3>
+  <p>
+    对存在空值或重复的行，系统给出两个明确选择，而不是笼统地“导入失败”：
+  </p>
+  <ol>
+    <li><strong>本次不盘这些问题行</strong>：把问题数据导出，修正后重新导入；其余资产照常盘点。</li>
+    <li><strong>配置第二主键</strong>：只针对第一主键有问题的行，审查第二个字段的唯一性，通过后继续。</li>
+  </ol>
+  <p>
+    审查结果必须按行聚合展示、支持横向与纵向滚动、完整呈现，不能只显示前 20 条。
+    问题项的展示方式决定了用户能否真正修数据，这是验收的硬指标之一。
+  </p>
+</div>
+
+<!-- ============ 五、对照 ============ -->
+<div class="section">
+  <h2><span class="no">05</span>V1 与 V2 对照</h2>
+
+  <table>
+    <thead><tr><th style="width:20%">环节</th><th style="width:36%">V1 假设</th><th>V2 要求</th></tr></thead>
+    <tbody>
+      <tr><td class="key">主键数量</td><td>全局一个固定主键</td><td>多个主键，用户可排序</td></tr>
+      <tr><td class="key">主键来源</td><td>表格或程序写死</td><td>表格字段 ∩ 二维码实际字段</td></tr>
+      <tr><td class="key">匹配粒度</td><td>整张表统一</td><td>每一行独立走主键链</td></tr>
+      <tr><td class="key">异常处理</td><td>遇到重复直接失败</td><td>逐行兜底，弹框由用户选择</td></tr>
+      <tr><td class="key">配置时机</td><td>导入后随意设置</td><td>选主键即审查，先审后扫</td></tr>
+      <tr><td class="key">规则开关</td><td>同时满足 / 任意满足</td><td>取消开关，只保留优先级链</td></tr>
+      <tr><td class="key">缺失字段</td><td>默认不存在</td><td>空值、重复必须显式审查并展示</td></tr>
+      <tr><td class="key">标签打印端</td><td>只允许配置一个主键</td><td>支持多主键，输出映射 CSV</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout warm">
+    对照表里没有任何一行是“界面调整”。每一行都对应一处数据结构或流程分支，
+    这也是 V2 必须单独立项、而不是在 V1 上追加页面的原因。
+  </div>
+</div>
+
+<!-- ============ 六、为什么不能打补丁 ============ -->
+<div class="section">
+  <h2><span class="no">06</span>为什么不能作为 V1 的补丁</h2>
+
+  <ol>
+    <li><strong>主键从单值变成序列。</strong>存储结构、状态恢复、导入清空、页面展示全部要改；
+      任何一处仍按“一个字段”读取，都会读到过期配置。</li>
+    <li><strong>匹配从整表变成逐行。</strong>扫码匹配器要能对每一行分别选择主键，
+      并返回兜底过程与失败原因，而不是只返回一个“匹配/不匹配”。</li>
+    <li><strong>流程从“先扫后查”变成“先审后扫”。</strong>主键审查成为扫码前的前置环节，
+      未完成审查时不应进入采集。</li>
+    <li><strong>二维码字段成为一等约束。</strong>候选主键必须与二维码实际字段取交集，
+      不能再假设字段齐全；中文主键还依赖映射 CSV 才能还原。</li>
+    <li><strong>打印标签端必须同步。</strong>只改 App 会造成二维码内容与 App 识别能力不一致，
+      二维码里没有的字段在 App 侧永远无法匹配。</li>
+  </ol>
+
+  <p>
+    这五项分别落在不同模块，且互相依赖。在 V1 上逐个打补丁，会出现中间状态不可用、
+    两套规则并存、状态互相覆盖的问题；等到五处都改完，实际上已经重写了主键链路。
+    与其维护一个半新半旧的版本，不如另起 V2 承载新模型。
+  </p>
+</div>
+
+<!-- ============ 七、结论 ============ -->
+<div class="section">
+  <h2><span class="no">07</span>立项结论与验收底线</h2>
+
+  <table>
+    <thead><tr><th style="width:22%">项目</th><th>结论</th></tr></thead>
+    <tbody>
+      <tr><td class="key">立项理由</td><td>V1 的“唯一、非空、固定、必然存在于二维码”的单主键假设，在真实离线盘点数据下不成立。</td></tr>
+      <tr><td class="key">核心变更</td><td>主键从“全局单一固定字段”升级为“按行、按优先级、可审查、可兜底的主键链”。</td></tr>
+      <tr><td class="key">影响范围</td><td>导入、设置、扫码、匹配、导出、打印标签六个环节。</td></tr>
+      <tr><td class="key">规则收敛</td><td>取消“同时满足 / 任意满足”开关，只保留一套优先级链规则。</td></tr>
+      <tr><td class="key">验收底线</td><td>页面能打开、控件可点、代码已改，均不构成验收通过；必须以真实点击后的状态变化和最终数据结果为准。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>一句话版本：</strong>V1 只支持“一个固定主键打通全流程”，
+    但真实资产数据中存在空值、重复，二维码字段也不固定，离线导入的表格来源还不可控。
+    因此必须改成“先导入清单、先审主键、按行优先级兜底”的主键链模型；
+    该模型牵动六个环节，V1 无法靠局部补丁承载，所以单独开 V2。
+  </div>
+
+  <p class="footerline">
+    本文可独立使用，不依赖项目内其他文档的章节；详细规则与实施进度见《开工思路与进度》与《V2 立项依据》正文。
+  </p>
+</div>
+
+<!-- ============ 附录 ============ -->
+<div class="section">
+  <h2><span class="no">附录</span>讨论中提出过但最终否掉的方案</h2>
+
+  <table>
+    <thead><tr><th style="width:30%">早期想法</th><th style="width:28%">最终决定</th><th>否掉原因</th></tr></thead>
+    <tbody>
+      <tr><td>做“同时满足 / 任意满足”开关</td><td>只保留优先级主键链</td><td>两套规则并存会互相冲突</td></tr>
+      <tr><td>自动豁免财政编号、资产编号</td><td>所有字段严格校验</td><td>离线导入来源不可控</td></tr>
+      <tr><td>空值也算可用</td><td>空值不合格，继续下一个主键</td><td>空值无法唯一确定资产</td></tr>
+      <tr><td>主键候选直接取表格全部字段</td><td>表格字段 ∩ 二维码实际字段</td><td>二维码里没有的字段无法匹配</td></tr>
+      <tr><td>先扫资产再检查字段</td><td>先扫二维码，再检查可匹配字段</td><td>字段是否可用必须在匹配前确定</td></tr>
+      <tr><td>重复值直接报错终止</td><td>弹框由用户决定是否继续</td><td>部分行仍可通过后续主键盘点</td></tr>
+      <tr><td>主键审查只统计覆盖行数</td><td>列出空值、重复、行号与逐行兜底结果</td><td>只给数字无法定位问题数据</td></tr>
+    </tbody>
+  </table>
+
+</div>
+
+</body>
+</html>

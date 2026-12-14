@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>资产盘点扫码器 V2 立项依据</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 15mm 15mm; }
+  @page cover { size: A4; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei", "Segoe UI", "PingFang SC", sans-serif;
+    font-size: 10.2pt; line-height: 1.72; color: #24313F;
+  }
+  p { margin: 0 0 7pt; text-align: justify; }
+  strong { color: #1F3A5F; }
+
+  /* ---------- 封面 ---------- */
+  .cover { page: cover; height: 296mm; padding: 0 20mm; position: relative; page-break-after: always; overflow: hidden; }
+  .cover .hero {
+    background: #1F3A5F; border-bottom: 2.2mm solid #C97B2E;
+    padding: 34mm 20mm 14mm; margin: 0 -20mm 14mm;
+  }
+  .cover .kicker { font-size: 10.5pt; letter-spacing: 3pt; color: #C9D6E6; }
+  .cover .hero .en { font-size: 8.4pt; letter-spacing: 1.6pt; color: #7E94AD; margin-top: 2mm; }
+  .cover h1 { font-size: 38pt; line-height: 1.22; color: #1F3A5F; margin: 8mm 0 3mm; letter-spacing: 1pt; }
+  .cover .sub { font-size: 15pt; color: #40546B; margin-bottom: 14mm; }
+  .cover .rule { width: 34mm; height: 1.6mm; background: #C97B2E; margin: 0 0 12mm; }
+  .cover .lead {
+    background: #F4F7FB; border-left: 3.2mm solid #1F3A5F;
+    padding: 6mm 7mm; font-size: 11.2pt; line-height: 1.85; color: #1F3A5F;
+  }
+  .cover .meta { position: absolute; bottom: 10mm; left: 0; right: 0; font-size: 9.4pt; color: #6B7B8E; }
+  .cover .meta table { width: 100%; border-collapse: collapse; }
+  .cover .meta td { padding: 2.2mm 0; border-top: 0.3mm solid #E1E7F0; width: 50%; }
+  .cover .meta span { display: inline-block; width: 22mm; color: #98A6B6; }
+
+  /* ---------- 正文 ---------- */
+  h2 {
+    font-size: 15.5pt; color: #1F3A5F; margin: 0 0 3mm;
+    padding-bottom: 2mm; border-bottom: 0.5mm solid #DCE4EE;
+    break-after: avoid;
+  }
+  h2 .no { color: #C97B2E; margin-right: 3mm; }
+  h3 { font-size: 11.6pt; color: #2C4A6E; margin: 5mm 0 1.6mm; break-after: avoid; }
+  .section { margin-top: 9mm; }
+  .section:first-of-type { margin-top: 0; }
+  .cover + .section { margin-top: 0; }
+
+  .callout {
+    background: #F4F7FB; border-left: 3mm solid #1F3A5F;
+    padding: 4mm 5mm; margin: 4mm 0 5mm; color: #1F3A5F; font-size: 10.8pt;
+    break-inside: avoid;
+  }
+  .callout.warm { background: #FFF8F1; border-left-color: #C97B2E; color: #6B4218; }
+
+  .glance { display: flex; gap: 3mm; margin: 5mm 0 2mm; }
+  .glance .cell {
+    flex: 1; border: 0.35mm solid #DCE4EE; border-radius: 2mm;
+    padding: 4mm 3mm; text-align: center; background: #FBFCFE;
+  }
+  .glance .num { font-size: 20pt; font-weight: 700; color: #1F3A5F; line-height: 1.2; }
+  .glance .cap { font-size: 8.8pt; color: #6B7B8E; margin-top: 1mm; }
+
+  figure {
+    margin: 4mm 0 6mm; padding: 4mm 3mm 2mm;
+    background: #FBFCFE; border: 0.35mm solid #E1E7F0; border-radius: 2mm;
+    break-inside: avoid;
+  }
+  figure svg { display: block; margin: 0 auto; max-width: 100%; }
+  figcaption {
+    font-size: 8.9pt; color: #5C6B7A; text-align: center;
+    border-top: 0.3mm dashed #DCE4EE; margin-top: 2.5mm; padding-top: 2mm;
+  }
+
+  ul, ol { margin: 0 0 7pt; padding-left: 16pt; }
+  li { margin-bottom: 2.2pt; }
+
+  table { width: 100%; border-collapse: collapse; margin: 3mm 0 6mm; font-size: 9.4pt; break-inside: avoid; }
+  thead th {
+    background: #1F3A5F; color: #fff; font-weight: 600; text-align: left;
+    padding: 2.4mm 3mm; border: 0.3mm solid #1F3A5F;
+  }
+  tbody td { padding: 2.2mm 3mm; border: 0.3mm solid #DCE4EE; vertical-align: top; }
+  tbody tr:nth-child(even) td { background: #F8FAFC; }
+  td.key { color: #1F3A5F; font-weight: 600; white-space: nowrap; }
+
+  .note { font-size: 9pt; color: #6B7B8E; }
+  .ref { font-size: 8.6pt; color: #8A98A8; margin-top: 2mm; }
+  .footerline { margin-top: 8mm; border-top: 0.3mm solid #E1E7F0; padding-top: 2.5mm; font-size: 8.6pt; color: #98A6B6; }
+
+  .two-col { display: flex; gap: 5mm; }
+  .two-col > div { flex: 1; }
+  .mini-title { font-weight: 700; color: #2C4A6E; font-size: 10pt; margin-bottom: 1mm; }
+</style>
+</head>
+<body>
+
+<!-- ============ 封面 ============ -->
+<div class="cover">
+  <div class="hero">
+    <div class="kicker">资产盘点扫码器 · 立项说明</div>
+    <div class="en">ASSET INVENTORY SCANNER / V2 RATIONALE</div>
+  </div>
+  <h1>V2 立项依据</h1>
+  <div class="sub">从「单一固定主键」到「按行、按优先级的主键链」</div>
+  <div class="rule"></div>
+  <div class="lead">
+    V1 假设每条资产都存在一个<strong>唯一、非空、且二维码里一定有的固定主键</strong>；
+    真实的离线盘点数据不满足这个假设。因此主键模型必须升级为
+    <strong>「按行、按优先级、可审查、可兜底」的主键链</strong>——
+    这不是界面偏好，而是数据前提被推翻后的架构调整。
+  </div>
+  <div class="meta">
+    <table>
+      <tr><td><span>记录日期</span>2026-12-14</td><td><span>整理日期</span>2026-12-15</td></tr>
+      <tr><td><span>适用范围</span>安卓 / 鸿蒙扫码盘点 App</td><td><span>文档版本</span>v1.0</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ============ 结论 ============ -->
+<div class="section">
+  <h2><span class="no">00</span>立项结论</h2>
+
+  <p>
+    资产盘点扫码器（V1）以“财政编号”这类单一字段作为全流程主键：导入时按它匹配，
+    扫码时按它定位资产，导出时按它关联照片与采集记录。该设计成立的前提是：
+    每条资产都有这个字段，字段非空且唯一，并且它一定被打印进了二维码。
+  </p>
+  <p>
+    在真实的离线盘点场景中，这三个条件都无法保证：资产编号、财政编号存在空值或仅空格；
+    不同部门、不同批次的数据存在重复值；二维码内容取决于打印标签时的配置；
+    导入的表格也未必来自标签打印程序。只要其中任一条件不成立，V1 就会漏盘、错配或整批失败。
+  </p>
+
+  <div class="callout">
+    <strong>V2 的核心变更：</strong>主键不再是“整张表统一的某一个字段”，
+    而是“每一行资产，按用户编辑的优先级顺序，选择第一个可用的字段”。
+    主键的确定过程从隐式假设变成显式审查，从一次性配置变成逐行决策。
+  </div>
+
+  <div class="glance">
+    <div class="cell"><div class="num">6</div><div class="cap">受影响的业务环节<br>导入 · 设置 · 扫码 · 匹配 · 导出 · 标签</div></div>
+    <div class="cell"><div class="num">1</div><div class="cap">套匹配规则<br>只保留优先级主键链</div></div>
+    <div class="cell"><div class="num">0</div><div class="cap">个全局固定主键<br>按行独立决策</div></div>
+  </div>
+
+  <p class="note">
+    本文的结论来自 2026-12-14 的方案讨论，记录了从“多主键 + 开关”的初始诉求，
+    到“逐行兜底 + 先审后扫”的最终规则的完整推演过程。
+  </p>
+</div>
+
+<!-- ============ 一、V1 假设 ============ -->
+<div class="section">
+  <h2><span class="no">01</span>V1 的隐含假设</h2>
+
+  <p>
+    V1 的扫码盘点链路，默认了下面五件事同时成立。它们没有写在需求里，
+    却贯穿了导入、匹配、导出和标签打印的每一处实现。
+  </p>
+
+  <ol>
+    <li>每条资产都有一个主键，且全表统一使用同一个字段；</li>
+    <li>这个主键在每条资产上都不为空；</li>
+    <li>这个主键在整张表里不重复；</li>
+    <li>这个主键一定出现在打印出来的二维码里；</li>
+    <li>导入的资产清单一定来自打印标签程序，字段口径可控。</li>
+  </ol>
+
+  <p>
+    真实的离线盘点场景里，这五条都不保证成立。图 1 把“假设”与“现实”逐条对应：
+    每一条虚线，都是一次会让 V1 失效的冲突。
+  </p>
+
+  <figure>
+    {{FIG1}}
+    <figcaption>图 1　V1 的五个隐含假设与真实场景的冲突</figcaption>
+  </figure>
+
+  <p>
+    这张图解释了为什么问题不能靠“再加一个字段”解决：五个假设分别落在数据质量、
+    数据唯一性、二维码内容、导入来源四个不同层面，任何一个环节失守，
+    都会让“按单一主键定位资产”这件事整体失效。
+  </p>
+</div>
+
+<!-- ============ 二、演进 ============ -->
+<div class="section">
+  <h2><span class="no">02</span>讨论过程与关键转折</h2>
+
+  <p>
+    最初的诉求只是“支持多条组件主键同时选中”，再配一个开关选择
+    “同时满足全部主键”还是“任意满足其中一条”。讨论深入后，
+    这个诉求被逐步修正为一条完整的主键链规则。整个过程有五个关键转折：
+  </p>
+
+  <figure>
+    {{FIG4}}
+    <figcaption>图 2　方案演进路线：从多主键诉求到 V2 主键链</figcaption>
+  </figure>
+
+  <h3>2.1　起点：单一固定主键在离线场景下不可靠</h3>
+  <p>
+    多选主键本身并不难，难的是“选中的主键能不能真正定位到唯一一条资产”。
+    如果主键字段本身存在重复值，扫一次码就可能匹配到多条记录，
+    后续的拍照留证和导出都会错位。因此讨论很快从“能不能多选”，
+    转向“凭什么可以当主键”。
+  </p>
+
+  <h3>2.2　转折一：选主键之前必须先做唯一性审查</h3>
+  <p>
+    主键必须满足“非空 + 唯一”。审查不能只给一个总数，而要能定位到具体数据：
+    空值有哪些行、重复值分成几组、每组包含哪些行。审查结果还需要能带离手机，
+    因此支持导出 CSV 或 XLSX，既可以保存到 Download，也可以直接分享。
+  </p>
+  <p>
+    这里同时确立了一条关键约束：<strong>不自动豁免财政编号、资产编号</strong>。
+    原因是 App 离线运行，导入表格的来源不可控，所有字段必须一视同仁地严格校验。
+    比较口径为：空值与仅空格不合格；去掉首尾空格后比较，内部空格保留；
+    其余按原文精确比较，大小写不转换。
+  </p>
+
+  <h3>2.3　转折二：空值不等于这条资产盘不了</h3>
+  <p>
+    一个典型场景改变了整个模型：资产编号为空，但财政编号可用，
+    这条资产依然应该能扫码盘点。也就是说，不能要求整张表统一使用同一个主键，
+    而应让<strong>每一行资产自己去找第一个可用的主键</strong>。
+    这直接催生了“主键链 + 逐行兜底”的规则。
+  </p>
+
+  <h3>2.4　转折三：取消“同时满足 / 任意满足”开关</h3>
+  <p>
+    原计划的开关与优先级链是两套并行规则：前者决定“怎么算匹配成功”，
+    后者决定“先用哪个字段”。两者叠加会互相冲突，用户也难以判断当前到底按哪套逻辑运行。
+    最终决定取消开关，只保留一套规则——用户编辑的优先级主键链。
+    “任意满足”在语义上，本来就是“按优先级取第一个可用的主键”。
+  </p>
+
+  <h3>2.5　转折四：候选主键必须与二维码字段取交集</h3>
+  <p>
+    能匹配几个组件，不单由导入的 Excel 或 CSV 决定，还要看二维码里实际带了哪些数据。
+    表格里有、二维码里没有的字段，不能作为主键。由此确定：
+    <strong>候选主键 = 导入表格字段 ∩ 二维码实际解析字段</strong>。
+    这也把流程从“先扫资产、再检查字段”反转为“先扫二维码、再审查可匹配字段”。
+  </p>
+  <p>
+    讨论的最后一步是打印标签端：它当前只允许配置一个主键，与主键链不兼容，
+    必须同步支持多主键，并输出「资产二维码主键映射.csv」，
+    否则中文主键在二维码里变成 <code>AK...</code> 哈希后，App 无法还原原值。
+  </p>
+</div>
+
+<!-- ============ 三、核心机制 ============ -->
+<div class="section">
+  <h2><span class="no">03</span>V2 的核心机制：逐行主键兜底</h2>
+
+  <p>
+    图 3 是 V2 与 V1 最本质的区别。V1 在整表范围选一个主键，
+    V2 对每一行资产独立走一遍主键链：空值跳过、唯一即用、重复则弹框由用户决定。
+  </p>
+
+  <figure>
+    {{FIG2}}
+    <figcaption>图 3　逐行主键兜底流程：一行资产如何找到可用主键</figcaption>
+  </figure>
+
+  <h3>3.1　判定口径</h3>
+  <table>
+    <thead><tr><th style="width:26%">项目</th><th>规则</th></tr></thead>
+    <tbody>
+      <tr><td class="key">空值</td><td>字段为空，或仅包含空格，均判定为不合格。</td></tr>
+      <tr><td class="key">重复</td><td>去掉首尾空格后比较；相同即重复，大小写不同不算重复。</td></tr>
+      <tr><td class="key">主键顺序</td><td>由用户编辑，决定每一行尝试字段的先后。</td></tr>
+      <tr><td class="key">遇到重复</td><td>必须弹框提示，由用户决定是否继续用后续主键，不能静默跳过。</td></tr>
+      <tr><td class="key">全部不可用</td><td>该行本次无法盘点，明确提示，待修正数据后重新导入。</td></tr>
+      <tr><td class="key">第二主键组</td><td>只审查第一主键有问题的行，避免被整表重复数据淹没。</td></tr>
+      <tr><td class="key">问题展示</td><td>按行聚合：一行只显示一次行号，该行所有问题项横向排列；全部展示，不截断。</td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.2　为什么必须“逐行”而不是“整表”</h3>
+  <p>
+    整表统一主键的前提是“所有行在同一个字段上都可用”。真实数据里，
+    同一个字段在 A 部门完整、在 B 部门大面积缺失；在某个批次唯一、
+    在另一个批次重复。若按整表判断，个别问题行就会否决全表，
+    用户只能反复修数据、反复重导。
+  </p>
+  <p>
+    逐行兜底把失败范围收敛到“确实无可用主键的那几行”，其余资产照常盘点，
+    并在采集结果中明确标记这些行，便于事后补盘。
+  </p>
+</div>
+
+<!-- ============ 四、总流程 ============ -->
+<div class="section">
+  <h2><span class="no">04</span>盘点总流程：先审后扫</h2>
+
+  <p>
+    主键模型改变后，扫码流程也随之反转。V1 是“先扫到资产、再检查字段”；
+    V2 是“先扫二维码、确认哪些字段可匹配、审查通过后再进入资产匹配”。
+  </p>
+
+  <figure>
+    {{FIG3}}
+    <figcaption>图 4　盘点总流程：导入清单 → 扫描二维码 → 字段审查 → 匹配与留证</figcaption>
+  </figure>
+
+  <h3>4.1　前置条件</h3>
+  <ul>
+    <li>必须先导入资产清单；没有清单时，不允许扫码采集，也看不到采集记录。</li>
+    <li>重新导入清单时，必须清空旧主键配置、旧二维码字段与旧映射，不能残留上一次的数据。</li>
+    <li>中文主键必须通过标签工具导出的「资产二维码主键映射.csv」还原，否则 App 只能看到哈希值。</li>
+  </ul>
+
+  <h3>4.2　审查不通过时的两条路</h3>
+  <p>
+    对存在空值或重复的行，系统给出两个明确选择，而不是笼统地“导入失败”：
+  </p>
+  <ol>
+    <li><strong>本次不盘这些问题行</strong>：把问题数据导出，修正后重新导入；其余资产照常盘点。</li>
+    <li><strong>配置第二主键</strong>：只针对第一主键有问题的行，审查第二个字段的唯一性，通过后继续。</li>
+  </ol>
+  <p>
+    审查结果必须按行聚合展示、支持横向与纵向滚动、完整呈现，不能只显示前 20 条。
+    问题项的展示方式决定了用户能否真正修数据，这是验收的硬指标之一。
+  </p>
+</div>
+
+<!-- ============ 五、对照 ============ -->
+<div class="section">
+  <h2><span class="no">05</span>V1 与 V2 对照</h2>
+
+  <table>
+    <thead><tr><th style="width:20%">环节</th><th style="width:36%">V1 假设</th><th>V2 要求</th></tr></thead>
+    <tbody>
+      <tr><td class="key">主键数量</td><td>全局一个固定主键</td><td>多个主键，用户可排序</td></tr>
+      <tr><td class="key">主键来源</td><td>表格或程序写死</td><td>表格字段 ∩ 二维码实际字段</td></tr>
+      <tr><td class="key">匹配粒度</td><td>整张表统一</td><td>每一行独立走主键链</td></tr>
+      <tr><td class="key">异常处理</td><td>遇到重复直接失败</td><td>逐行兜底，弹框由用户选择</td></tr>
+      <tr><td class="key">配置时机</td><td>导入后随意设置</td><td>选主键即审查，先审后扫</td></tr>
+      <tr><td class="key">规则开关</td><td>同时满足 / 任意满足</td><td>取消开关，只保留优先级链</td></tr>
+      <tr><td class="key">缺失字段</td><td>默认不存在</td><td>空值、重复必须显式审查并展示</td></tr>
+      <tr><td class="key">标签打印端</td><td>只允许配置一个主键</td><td>支持多主键，输出映射 CSV</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout warm">
+    对照表里没有任何一行是“界面调整”。每一行都对应一处数据结构或流程分支，
+    这也是 V2 必须单独立项、而不是在 V1 上追加页面的原因。
+  </div>
+</div>
+
+<!-- ============ 六、为什么不能打补丁 ============ -->
+<div class="section">
+  <h2><span class="no">06</span>为什么不能作为 V1 的补丁</h2>
+
+  <ol>
+    <li><strong>主键从单值变成序列。</strong>存储结构、状态恢复、导入清空、页面展示全部要改；
+      任何一处仍按“一个字段”读取，都会读到过期配置。</li>
+    <li><strong>匹配从整表变成逐行。</strong>扫码匹配器要能对每一行分别选择主键，
+      并返回兜底过程与失败原因，而不是只返回一个“匹配/不匹配”。</li>
+    <li><strong>流程从“先扫后查”变成“先审后扫”。</strong>主键审查成为扫码前的前置环节，
+      未完成审查时不应进入采集。</li>
+    <li><strong>二维码字段成为一等约束。</strong>候选主键必须与二维码实际字段取交集，
+      不能再假设字段齐全；中文主键还依赖映射 CSV 才能还原。</li>
+    <li><strong>打印标签端必须同步。</strong>只改 App 会造成二维码内容与 App 识别能力不一致，
+      二维码里没有的字段在 App 侧永远无法匹配。</li>
+  </ol>
+
+  <p>
+    这五项分别落在不同模块，且互相依赖。在 V1 上逐个打补丁，会出现中间状态不可用、
+    两套规则并存、状态互相覆盖的问题；等到五处都改完，实际上已经重写了主键链路。
+    与其维护一个半新半旧的版本，不如另起 V2 承载新模型。
+  </p>
+</div>
+
+<!-- ============ 七、结论 ============ -->
+<div class="section">
+  <h2><span class="no">07</span>立项结论与验收底线</h2>
+
+  <table>
+    <thead><tr><th style="width:22%">项目</th><th>结论</th></tr></thead>
+    <tbody>
+      <tr><td class="key">立项理由</td><td>V1 的“唯一、非空、固定、必然存在于二维码”的单主键假设，在真实离线盘点数据下不成立。</td></tr>
+      <tr><td class="key">核心变更</td><td>主键从“全局单一固定字段”升级为“按行、按优先级、可审查、可兜底的主键链”。</td></tr>
+      <tr><td class="key">影响范围</td><td>导入、设置、扫码、匹配、导出、打印标签六个环节。</td></tr>
+      <tr><td class="key">规则收敛</td><td>取消“同时满足 / 任意满足”开关，只保留一套优先级链规则。</td></tr>
+      <tr><td class="key">验收底线</td><td>页面能打开、控件可点、代码已改，均不构成验收通过；必须以真实点击后的状态变化和最终数据结果为准。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>一句话版本：</strong>V1 只支持“一个固定主键打通全流程”，
+    但真实资产数据中存在空值、重复，二维码字段也不固定，离线导入的表格来源还不可控。
+    因此必须改成“先导入清单、先审主键、按行优先级兜底”的主键链模型；
+    该模型牵动六个环节，V1 无法靠局部补丁承载，所以单独开 V2。
+  </div>
+
+  <p class="footerline">
+    本文可独立使用，不依赖项目内其他文档的章节；详细规则与实施进度见《开工思路与进度》与《V2 立项依据》正文。
+  </p>
+</div>
+
+<!-- ============ 附录 ============ -->
+<div class="section">
+  <h2><span class="no">附录</span>讨论中提出过但最终否掉的方案</h2>
+
+  <table>
+    <thead><tr><th style="width:30%">早期想法</th><th style="width:28%">最终决定</th><th>否掉原因</th></tr></thead>
+    <tbody>
+      <tr><td>做“同时满足 / 任意满足”开关</td><td>只保留优先级主键链</td><td>两套规则并存会互相冲突</td></tr>
+      <tr><td>自动豁免财政编号、资产编号</td><td>所有字段严格校验</td><td>离线导入来源不可控</td></tr>
+      <tr><td>空值也算可用</td><td>空值不合格，继续下一个主键</td><td>空值无法唯一确定资产</td></tr>
+      <tr><td>主键候选直接取表格全部字段</td><td>表格字段 ∩ 二维码实际字段</td><td>二维码里没有的字段无法匹配</td></tr>
+      <tr><td>先扫资产再检查字段</td><td>先扫二维码，再检查可匹配字段</td><td>字段是否可用必须在匹配前确定</td></tr>
+      <tr><td>重复值直接报错终止</td><td>弹框由用户决定是否继续</td><td>部分行仍可通过后续主键盘点</td></tr>
+      <tr><td>主键审查只统计覆盖行数</td><td>列出空值、重复、行号与逐行兜底结果</td><td>只给数字无法定位问题数据</td></tr>
+    </tbody>
+  </table>
+
+</div>
+
+</body>
+</html>

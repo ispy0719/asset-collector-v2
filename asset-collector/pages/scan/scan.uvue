@@ -65,7 +65,9 @@
 <script setup lang="uts">
 import { ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import { matchWithMappings } from '../../core/matcher.uts'
+import { matchWithExclusions } from '../../core/matcher.uts'
+import { buildPrimaryKeyPlan } from '../../core/primary-key-plan.uts'
+import type { PrimaryKeyPlan } from '../../core/primary-key-plan.uts'
 import { buildCandidateRows } from '../../core/view-models.uts'
 import type { CandidateRow } from '../../core/view-models.uts'
 import { getState, addOutsidePhoto, getOutsidePhotos } from '../../core/session.uts'
@@ -116,11 +118,19 @@ async function handleCode(raw: string) {
     return
   }
 
-  const result = matchWithMappings(
+  // 主键计划判定「全部主键都不可用」的行不能盘点：先算出排除行再匹配。
+  // 没配主键时不能算计划（fields 为空会把整张清单都判成排除），编号兜底照旧。
+  let excludedRows: number[] = []
+  if (state.settings.primaryKeyFields.length > 0) {
+    const plan: PrimaryKeyPlan = buildPrimaryKeyPlan(state.assets, state.settings.primaryKeyFields)
+    excludedRows = plan.excludedRows
+  }
+  const result = matchWithExclusions(
     state.assets,
     raw,
     state.settings.primaryKeyFields,
-    state.primaryKeyMappings
+    state.primaryKeyMappings,
+    excludedRows
   )
   if (result.code.length == 0) {
     // 把扫到的原文带出来，现场才知道是码印错了还是扫到了别的码
@@ -141,6 +151,12 @@ async function handleCode(raw: string) {
   }
   if (result.kind == 'multiple') {
     candidates.value = buildCandidateRows(result)
+    return
+  }
+  if (result.kind == 'excluded') {
+    // 命中了主键审查里「全部主键都不可用」的行：本次不能盘点。
+    // 不能落到下面的「清单外资产」分支，否则会被误当成清单外登记。
+    message.value = '这一行资产主键都不可用，无法盘点：请修正数据后重新导入，或在设置里配置后续主键'
     return
   }
   outsideCode.value = result.code

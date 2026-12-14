@@ -5,7 +5,8 @@ import { charCode } from './chars.uts'
 export const MAX_CODE_LENGTH: number = 64
 
 export type MatchResult = {
-  kind: 'unique' | 'multiple' | 'none'
+  /** excluded 表示命中了主键计划里「全部主键都不可用」的行，本次不能盘点。 */
+  kind: 'unique' | 'multiple' | 'none' | 'excluded'
   assets: ImportedAsset[]
   code: string
 }
@@ -362,12 +363,12 @@ export function matchByPrimaryKeyMapping(
 }
 
 /**
- * 扫码匹配的完整入口：主键字段直配 → 主键映射 → 下一个主键逐行收窄 → 编号兜底。
+ * 扫码匹配的核心链：主键字段直配 → 主键映射 → 下一个主键逐行收窄 → 编号兜底。
  *
  * 逐行兜底：某个主键命中多行时不直接判「多候选」，而是把这几行留给后续主键，
  * 继续用二维码里的字段值筛选；全程筛不出唯一行，才把多候选交给页面让用户手选。
  */
-export function matchWithMappings(
+function matchCore(
   assets: ImportedAsset[],
   raw: string,
   primaryFields: string[],
@@ -395,6 +396,68 @@ export function matchWithMappings(
     pool = hit.assets
   }
   return last == null ? matchByCode(assets, raw, '') : last
+}
+
+/** 按导入行号拆分资产：exclude=true 取不在 rows 里的行，false 只取 rows 里的行。 */
+function splitByRows(
+  assets: ImportedAsset[],
+  rows: number[],
+  exclude: boolean
+): ImportedAsset[] {
+  const result: ImportedAsset[] = []
+  for (let i: number = 0; i < assets.length; i++) {
+    const found: boolean = rows.indexOf(assets[i].importRow) >= 0
+    if (found != exclude) {
+      result.push(assets[i])
+    }
+  }
+  return result
+}
+
+/**
+ * 扫码匹配的完整入口（不应用主键计划的排除行）。
+ * 保留这个四参入口，供未接入主键计划的调用方继续使用。
+ */
+export function matchWithMappings(
+  assets: ImportedAsset[],
+  raw: string,
+  primaryFields: string[],
+  mappings: PrimaryKeyMapping[]
+): MatchResult {
+  return matchCore(assets, raw, primaryFields, mappings)
+}
+
+/**
+ * 接入主键计划的匹配入口：excludedRows 里的行（所有主键都不可用）不参与盘点。
+ *
+ * 如果扫到的码只命中排除行，返回 kind='excluded' 让页面提示「无法盘点」，
+ * 而不是当成清单外资产让用户拍照登记。没有配置主键时不应用排除：
+ * 此时编号兜底仍是唯一可用的匹配方式，不能把整张清单都挡掉。
+ */
+export function matchWithExclusions(
+  assets: ImportedAsset[],
+  raw: string,
+  primaryFields: string[],
+  mappings: PrimaryKeyMapping[],
+  excludedRows: number[]
+): MatchResult {
+  if (excludedRows.length == 0 || primaryFields.length == 0) {
+    return matchCore(assets, raw, primaryFields, mappings)
+  }
+  const eligible: ImportedAsset[] = splitByRows(assets, excludedRows, true)
+  const result: MatchResult = matchCore(eligible, raw, primaryFields, mappings)
+  if (result.kind != 'none') {
+    return result
+  }
+  const blocked: ImportedAsset[] = splitByRows(assets, excludedRows, false)
+  if (blocked.length == 0) {
+    return result
+  }
+  const excluded: MatchResult = matchCore(blocked, raw, primaryFields, mappings)
+  if (excluded.kind == 'unique' || excluded.kind == 'multiple') {
+    return { kind: 'excluded', assets: excluded.assets, code: excluded.code } as MatchResult
+  }
+  return result
 }
 
 /**

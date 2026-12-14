@@ -4,8 +4,10 @@ import {
   extractPrimaryKey,
   isAsciiPrimaryKeyValue,
   matchByCode,
+  matchWithExclusions,
   matchWithMappings
 } from '../asset-collector/core/matcher.uts'
+import { buildPrimaryKeyPlan } from '../asset-collector/core/primary-key-plan.uts'
 import type { ImportedAsset } from '../asset-collector/core/importer.uts'
 import type { PrimaryKeyMapping } from '../asset-collector/core/store.uts'
 
@@ -355,6 +357,57 @@ describe('扫码主键逐行兜底', () => {
     ]
     const raw = 'PRIMARY_KEY:AK1\n资产编号：ZC-002'
     const result = matchWithMappings(dup, raw, ['归属', '资产编号'], mappings)
+    expect(result.kind).toBe('unique')
+    expect(result.assets[0].importRow).toBe(3)
+  })
+})
+
+describe('主键排除行接入扫码匹配', () => {
+  const rows: ImportedAsset[] = [
+    {
+      importRow: 2,
+      code: 'C1',
+      fields: { 财政编号: 'C1', 卡片编号: 'SAME', 资产编号: 'ZC-001' }
+    },
+    {
+      // 卡片编号重复、资产编号只有空格：所有主键都不可用
+      importRow: 3,
+      code: 'C3',
+      fields: { 财政编号: 'C3', 卡片编号: 'SAME', 资产编号: '   ' }
+    },
+    {
+      importRow: 4,
+      code: 'C4',
+      fields: { 财政编号: 'C4', 卡片编号: 'SAME', 资产编号: 'ZC-004' }
+    }
+  ]
+  const fields: string[] = ['卡片编号', '资产编号']
+  const excluded: number[] = buildPrimaryKeyPlan(rows, fields).excludedRows
+
+  it('主键计划把全部主键都不可用的行放进 excludedRows', () => {
+    expect(excluded).toEqual([3])
+  })
+
+  it('排除行不会被财政编号命中，而是返回无法盘点', () => {
+    const result = matchWithExclusions(rows, 'C3', fields, [], excluded)
+    expect(result.kind).toBe('excluded')
+    expect(result.assets.map(a => a.importRow)).toEqual([3])
+  })
+
+  it('可盘点的行仍按原有规则匹配', () => {
+    const result = matchWithExclusions(rows, 'C1', fields, [], excluded)
+    expect(result.kind).toBe('unique')
+    expect(result.assets[0].importRow).toBe(2)
+  })
+
+  it('多候选里不再出现排除行', () => {
+    const result = matchWithExclusions(rows, 'PRIMARY_KEY:SAME', fields, [], excluded)
+    expect(result.kind).toBe('multiple')
+    expect(result.assets.map(a => a.importRow)).toEqual([2, 4])
+  })
+
+  it('没有配置主键时保持旧的编号兜底行为', () => {
+    const result = matchWithExclusions(rows, 'C3', [], [], excluded)
     expect(result.kind).toBe('unique')
     expect(result.assets[0].importRow).toBe(3)
   })

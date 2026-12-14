@@ -55,17 +55,19 @@
           <view v-if="showAudit && auditSummaryLines.length > 0" class="audit-box">
             <text v-for="line in auditSummaryLines" :key="line" class="audit-line">{{ line }}</text>
             <text v-if="auditNotice.length > 0" class="warn">{{ auditNotice }}</text>
-            <text class="audit-hint">横向滑动看问题项，纵向滑动看全部行</text>
-            <scroll-view class="audit-rows" direction="vertical" :show-scrollbar="true" :custom-nested-scroll="true">
+            <text class="audit-hint">向下滑动页面看全部问题行，问题项自动换行</text>
+            <!-- 不用嵌套 scroll-view：真机上内层纵向手势会被外层页面抢走，只能看到前 5 行。
+                 问题行直接随页面原生滚动全部展示，chip 用 flex-wrap 换行避免横向溢出。 -->
+            <view class="audit-rows">
               <view v-for="row in auditProblemRows" :key="row.importRow.toString()" class="audit-row">
                 <text class="audit-row-no">第 {{ row.importRow }} 行</text>
-                <scroll-view class="audit-issues" direction="horizontal" :show-scrollbar="true" :custom-nested-scroll="true">
+                <view class="audit-issues">
                   <view class="audit-issue-list">
                     <text v-for="chip in row.issues" :key="chip" class="audit-chip">{{ chip }}</text>
                   </view>
-                </scroll-view>
+                </view>
               </view>
-            </scroll-view>
+            </view>
             <view class="audit-actions">
               <button class="mapping-btn" @click="continueWithNextKey">继续用下一主键验证</button>
               <button class="mapping-btn" @click="backToFix">返回修正</button>
@@ -751,7 +753,7 @@ export default {
 .picker-empty {
   padding: 12px;
 }
-/* 审查区：内层纵向列表定高才能滚；每行右侧横向列表独立滚，不撑宽页面。 */
+/* 审查区：问题行随页面原生滚动全部展示，不用嵌套 scroll-view（真机手势会被外层抢走）。 */
 .audit-box {
   margin-top: 12px;
   padding: 10px;
@@ -769,7 +771,6 @@ export default {
 }
 .audit-rows {
   width: 100%;
-  height: 200px;
   margin-top: 8px;
 }
 .audit-hint {
@@ -779,7 +780,7 @@ export default {
 }
 .audit-row {
   flex-direction: row;
-  align-items: center;
+  align-items: flex-start;
   padding: 6px 0;
   border-bottom-width: 1px;
   border-bottom-style: solid;
@@ -790,16 +791,13 @@ export default {
   font-size: 12px;
   color: #1a1a1a;
 }
-/* 与 import.uvue 已验证写法一致：row + 固定高度 + 内容不收缩，真机横滑才生效。 */
+/* 问题项自动换行，避免横向溢出被截；无需内层 scroll-view。 */
 .audit-issues {
   flex: 1;
-  width: 0;
-  height: 30px;
-  flex-direction: row;
 }
 .audit-issue-list {
   flex-direction: row;
-  flex-shrink: 0;
+  flex-wrap: wrap;
   align-items: center;
 }
 .audit-chip {

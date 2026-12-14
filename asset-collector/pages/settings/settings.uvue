@@ -167,10 +167,13 @@ export default {
     this.auditDismissed = false
     this.reload()
   },
-  async onShow() {
+  onShow() {
     // 页面实例复用时 onLoad 不会重跑，先刷新状态再消费扫码检测字段。
-    await this.reload()
-    this.consumeDetectedQr()
+    // 生命周期回调在安卓端必须同步（编译为 Function0<Unit>），不能标 async，
+    // 否则会编成返回 UTSPromise 的回调导致 Argument type mismatch；用 then 串联顺序。
+    this.reload().then(() => {
+      this.consumeDetectedQr()
+    })
   },
   methods: {
     /**

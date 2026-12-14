@@ -362,7 +362,10 @@ export function matchByPrimaryKeyMapping(
 }
 
 /**
- * 扫码匹配的完整入口：主键字段直配 → 主键映射 → 财政编号/资产编号兜底。
+ * 扫码匹配的完整入口：主键字段直配 → 主键映射 → 下一个主键逐行收窄 → 编号兜底。
+ *
+ * 逐行兜底：某个主键命中多行时不直接判「多候选」，而是把这几行留给后续主键，
+ * 继续用二维码里的字段值筛选；全程筛不出唯一行，才把多候选交给页面让用户手选。
  */
 export function matchWithMappings(
   assets: ImportedAsset[],
@@ -370,23 +373,28 @@ export function matchWithMappings(
   primaryFields: string[],
   mappings: PrimaryKeyMapping[]
 ): MatchResult {
+  let pool: ImportedAsset[] = assets
+  let last: MatchResult | null = null
   for (let i: number = 0; i < primaryFields.length; i++) {
     const field: string = primaryFields[i]
     if (field.length == 0) {
       continue
     }
-    const byPrimary: MatchResult = matchByPrimaryKey(assets, raw, field)
-    if (byPrimary.kind != 'none') {
-      return byPrimary
+    let hit: MatchResult = matchByPrimaryKey(pool, raw, field)
+    if (hit.kind == 'none' && mappings.length > 0) {
+      hit = matchByPrimaryKeyMapping(pool, raw, mappings, field)
     }
-    if (mappings.length > 0) {
-      const byMapping: MatchResult = matchByPrimaryKeyMapping(assets, raw, mappings, field)
-      if (byMapping.kind != 'none') {
-        return byMapping
-      }
+    if (hit.kind == 'none') {
+      continue
     }
+    if (hit.kind == 'unique') {
+      return hit
+    }
+    // 重复主键：保留本层候选，后续主键只在候选内匹配，逐行收窄。
+    last = hit
+    pool = hit.assets
   }
-  return matchByCode(assets, raw, '')
+  return last == null ? matchByCode(assets, raw, '') : last
 }
 
 /**

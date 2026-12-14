@@ -305,3 +305,57 @@ describe('primary key mapping', () => {
     expect(result.assets[0].importRow).toBe(3)
   })
 })
+
+describe('扫码主键逐行兜底', () => {
+  const rows: ImportedAsset[] = [
+    {
+      importRow: 2,
+      code: 'C1',
+      fields: { 财政编号: 'C1', 卡片编号: 'SAME', 资产编号: 'ZC-001' }
+    },
+    {
+      importRow: 3,
+      code: 'C2',
+      fields: { 财政编号: 'C2', 卡片编号: 'SAME', 资产编号: 'ZC-002' }
+    }
+  ]
+
+  it('第一主键重复时用二维码里的第二主键收窄到唯一行', () => {
+    const raw = 'PRIMARY_KEY:SAME\n卡片编号：SAME\n资产编号：ZC-002'
+    const result = matchWithMappings(rows, raw, ['卡片编号', '资产编号'], [])
+    expect(result.kind).toBe('unique')
+    expect(result.assets[0].importRow).toBe(3)
+  })
+
+  it('后续主键没有可用值时仍返回多候选供用户手选', () => {
+    const raw = 'PRIMARY_KEY:SAME\n卡片编号：SAME'
+    const result = matchWithMappings(rows, raw, ['卡片编号', '资产编号'], [])
+    expect(result.kind).toBe('multiple')
+    expect(result.assets.map(a => a.importRow)).toEqual([2, 3])
+  })
+
+  it('后续主键值重复时不会误判成唯一行', () => {
+    const dup: ImportedAsset[] = [
+      { importRow: 2, code: 'C1', fields: { 财政编号: 'C1', 卡片编号: 'SAME', 资产编号: 'ZC-SAME' } },
+      { importRow: 3, code: 'C2', fields: { 财政编号: 'C2', 卡片编号: 'SAME', 资产编号: 'ZC-SAME' } }
+    ]
+    const raw = 'PRIMARY_KEY:SAME\n卡片编号：SAME\n资产编号：ZC-SAME'
+    const result = matchWithMappings(dup, raw, ['卡片编号', '资产编号'], [])
+    expect(result.kind).toBe('multiple')
+    expect(result.assets.map(a => a.importRow)).toEqual([2, 3])
+  })
+
+  it('主键映射命中多行时也能用后续主键收窄', () => {
+    const dup: ImportedAsset[] = [
+      { importRow: 2, code: 'C1', fields: { 财政编号: 'C1', 资产编号: 'ZC-001' } },
+      { importRow: 3, code: 'C1', fields: { 财政编号: 'C1', 资产编号: 'ZC-002' } }
+    ]
+    const mappings: PrimaryKeyMapping[] = [
+      { primaryKey: 'AK1', fieldLabel: '归属', original: '', row: 0, cz: 'C1', zc: '' }
+    ]
+    const raw = 'PRIMARY_KEY:AK1\n资产编号：ZC-002'
+    const result = matchWithMappings(dup, raw, ['归属', '资产编号'], mappings)
+    expect(result.kind).toBe('unique')
+    expect(result.assets[0].importRow).toBe(3)
+  })
+})

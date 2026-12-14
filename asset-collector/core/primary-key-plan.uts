@@ -223,3 +223,24 @@ export function buildPrimaryKeyPlan(assets: ImportedAsset[], fields: string[]): 
     summary
   } as PrimaryKeyPlan
 }
+
+/** 设置页摘要固定六行；纯函数便于单测，页面只负责渲染。 */
+export function buildPrimaryKeySummaryLines(plan: PrimaryKeyPlan): string[] {
+  const s: PrimaryKeyAuditSummary = plan.summary
+  return [
+    '总行数：' + s.totalRows.toString(),
+    '第一主键可用：' + s.firstKeyAvailable.toString() + ' 行',
+    '第一主键空值：' + s.firstKeyEmpty.toString() + ' 行',
+    '第一主键重复：' + s.firstKeyDuplicate.toString() + ' 行',
+    '需要第二主键兜底：' + s.needSecondKey.toString() + ' 行',
+    '全部主键都不可用：' + s.allUnusable.toString() + ' 行'
+  ]
+}
+
+/** 问题行里的单个 chip 文案；空值不显示值，重复值保留原值。 */
+export function formatPrimaryKeyIssue(issue: PrimaryKeyIssue): string {
+  if (issue.type == 'empty') {
+    return issue.field + '：空值'
+  }
+  return issue.field + '：重复 ' + issue.value
+}

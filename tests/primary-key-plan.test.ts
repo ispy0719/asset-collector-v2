@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { buildPrimaryKeyPlan } from '../asset-collector/core/primary-key-plan.uts'
+import {
+  buildPrimaryKeyPlan,
+  buildPrimaryKeySummaryLines,
+  formatPrimaryKeyIssue
+} from '../asset-collector/core/primary-key-plan.uts'
 import type { ImportedAsset } from '../asset-collector/core/importer.uts'
 
 function asset(row: number, fields: Record<string, string>): ImportedAsset {
@@ -163,5 +167,28 @@ describe('buildPrimaryKeyPlan', () => {
         { field: '资产编号', type: 'duplicate', value: 'B' }
       ] }
     ])
+  })
+})
+
+describe('主键审查展示文案', () => {
+  it('builds all six summary lines in order', () => {
+    const assets = [
+      asset(2, { 资产编号: 'A', 财政编号: 'F1' }),
+      asset(3, { 资产编号: 'A', 财政编号: '' })
+    ]
+    const plan = buildPrimaryKeyPlan(assets, ['资产编号', '财政编号'])
+    expect(buildPrimaryKeySummaryLines(plan)).toEqual([
+      '总行数：2',
+      '第一主键可用：0 行',
+      '第一主键空值：0 行',
+      '第一主键重复：2 行',
+      '需要第二主键兜底：2 行',
+      '全部主键都不可用：1 行'
+    ])
+  })
+
+  it('formats empty and duplicate issues as chips', () => {
+    expect(formatPrimaryKeyIssue({ field: '资产编号', type: 'empty', value: '' })).toBe('资产编号：空值')
+    expect(formatPrimaryKeyIssue({ field: '财政编号', type: 'duplicate', value: 'F1' })).toBe('财政编号：重复 F1')
   })
 })

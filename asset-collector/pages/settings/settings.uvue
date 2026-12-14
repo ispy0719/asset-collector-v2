@@ -51,6 +51,25 @@
           </view>
           <text v-if="planSummary.length > 0" class="meta">{{ planSummary }}</text>
 
+          <!-- 主键审查结果：摘要固定六行；问题行全部渲染，内层横向 scroll-view 自己滚。 -->
+          <view v-if="showAudit && auditSummaryLines.length > 0" class="audit-box">
+            <text v-for="line in auditSummaryLines" :key="line" class="audit-line">{{ line }}</text>
+            <scroll-view class="audit-rows" direction="vertical" :show-scrollbar="true" :custom-nested-scroll="true">
+              <view v-for="row in auditProblemRows" :key="row.importRow.toString()" class="audit-row">
+                <text class="audit-row-no">第 {{ row.importRow }} 行</text>
+                <scroll-view class="audit-issues" direction="horizontal" :show-scrollbar="true" :custom-nested-scroll="true">
+                  <view class="audit-issue-list">
+                    <text v-for="chip in row.issues" :key="chip" class="audit-chip">{{ chip }}</text>
+                  </view>
+                </scroll-view>
+              </view>
+            </scroll-view>
+            <view class="audit-actions">
+              <button class="mapping-btn" @click="continueWithNextKey">继续用下一主键验证</button>
+              <button class="mapping-btn" @click="backToFix">返回修正</button>
+            </view>
+          </view>
+
           <button class="mapping-btn" @click="toggleFieldPicker">{{ showFieldPicker ? '收起' : '添加字段' }}</button>
 
           <text v-if="needsPrimaryMapping" class="warn">本 APP 只能看到 AK 哈希，无法反推原值。需要导入标签工具导出的「资产二维码主键映射.csv」后才能识别这类中文主键。</text>
@@ -91,7 +110,11 @@ import type { AppState, PhotoQuality } from '../../core/store.uts'
 import { isAsciiPrimaryKeyValue } from '../../core/matcher.uts'
 import { matchQrFieldsToColumns, parseQrFieldLines } from '../../core/qr-fields.uts'
 import type { QrFieldLine } from '../../core/qr-fields.uts'
-import { buildPrimaryKeyPlan } from '../../core/primary-key-plan.uts'
+import {
+  buildPrimaryKeyPlan,
+  buildPrimaryKeySummaryLines,
+  formatPrimaryKeyIssue
+} from '../../core/primary-key-plan.uts'
 import type { PrimaryKeyPlan } from '../../core/primary-key-plan.uts'
 import { parsePrimaryKeyMappings } from '../../core/primary-key-map.uts'
 import type { PrimaryKeyMapResult } from '../../core/primary-key-map.uts'
@@ -101,6 +124,12 @@ import { pickWithSaf } from '../../platform/android-saf.uts'
 import { createFileGateway } from '../../platform/uni-adapters.uts'
 import { loadState, saveState } from '../../platform/persist.uts'
 import { dlog } from '../../platform/dlog.uts'
+
+/** 审查区只展示行号和已格式化的问题 chip，算法数据仍留在 core。 */
+type AuditProblemRowView = {
+  importRow: number
+  issues: string[]
+}
 
 export default {
   data() {
@@ -115,6 +144,9 @@ export default {
       qrDetectMessage: '',
       availableFields: [] as string[],
       planSummary: '',
+      showAudit: false,
+      auditSummaryLines: [] as string[],
+      auditProblemRows: [] as AuditProblemRowView[],
       needsPrimaryMapping: false,
       mappingCount: 0,
       mappingBusy: false,
@@ -128,7 +160,9 @@ export default {
   onLoad() {
     this.reload()
   },
-  onShow() {
+  async onShow() {
+    // 页面实例复用时 onLoad 不会重跑，先刷新状态再消费扫码检测字段。
+    await this.reload()
     this.consumeDetectedQr()
   },
   methods: {
@@ -275,6 +309,9 @@ export default {
       this.availableFields = available
       if (this.primaryKeyFields.length == 0 || state.assets.length == 0) {
         this.planSummary = ''
+        this.showAudit = false
+        this.auditSummaryLines = []
+        this.auditProblemRows = []
         return
       }
       const plan: PrimaryKeyPlan = buildPrimaryKeyPlan(state.assets, this.primaryKeyFields)
@@ -290,6 +327,18 @@ export default {
           '无法盘点 ' + plan.excludedRows.length.toString() + ' 行'
       }
       this.planSummary = '覆盖情况：' + parts
+      // 审查结果由 core 算出，这里只转成页面要显示的文案；行数不截断。
+      this.auditSummaryLines = buildPrimaryKeySummaryLines(plan)
+      const rows: AuditProblemRowView[] = []
+      for (let r: number = 0; r < plan.problemRows.length; r++) {
+        const chips: string[] = []
+        const issues = plan.problemRows[r].issues
+        for (let c: number = 0; c < issues.length; c++) {
+          chips.push(formatPrimaryKeyIssue(issues[c]))
+        }
+        rows.push({ importRow: plan.problemRows[r].importRow, issues: chips } as AuditProblemRowView)
+      }
+      this.auditProblemRows = rows
     },
     scanQrFields() {
       uni.navigateTo({ url: '/pages/scan/scan?detect=1' })
@@ -352,6 +401,20 @@ export default {
     },
     toggleFieldPicker() {
       this.showFieldPicker = !this.showFieldPicker
+    },
+    async continueWithNextKey() {
+      // 取第一个尚未加入主键链的二维码字段；没有候选时不改状态，只提示。
+      if (this.availableFields.length == 0) {
+        uni.showToast({ title: '没有更多候选字段', icon: 'none' })
+        return
+      }
+      await this.addKey(this.availableFields[0])
+      this.showAudit = true
+    },
+    backToFix() {
+      // 只切回字段选择器，不撤销已保存的主键。
+      this.showAudit = false
+      this.showFieldPicker = true
     },
     pickMappingFile() {
       this.mappingMessage = ''
@@ -442,6 +505,7 @@ export default {
       nextFields.push(field)
       this.primaryKeyFields = nextFields
       this.showFieldPicker = false
+      this.showAudit = true
       await this.persistKeys()
     },
     async removeKey(field: string) {
@@ -669,5 +733,58 @@ export default {
 }
 .picker-empty {
   padding: 12px;
+}
+/* 审查区：内层纵向列表定高才能滚；每行右侧横向列表独立滚，不撑宽页面。 */
+.audit-box {
+  margin-top: 12px;
+  padding: 10px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #e3e6eb;
+  border-radius: 8px;
+  background-color: #fafbfc;
+}
+.audit-line {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #5c6370;
+  line-height: 18px;
+}
+.audit-rows {
+  height: 200px;
+  margin-top: 8px;
+}
+.audit-row {
+  flex-direction: row;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+  border-bottom-color: #f0f1f3;
+}
+.audit-row-no {
+  width: 72px;
+  font-size: 12px;
+  color: #1a1a1a;
+}
+.audit-issues {
+  flex: 1;
+  width: 0;
+}
+.audit-issue-list {
+  flex-direction: row;
+}
+.audit-chip {
+  margin-right: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: #b26a00;
+  background-color: #fff4e5;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.audit-actions {
+  flex-direction: row;
+  margin-top: 10px;
 }
 </style>

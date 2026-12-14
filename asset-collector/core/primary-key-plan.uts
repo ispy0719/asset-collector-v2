@@ -253,3 +253,61 @@ export function formatPrimaryKeyIssue(issue: PrimaryKeyIssue): string {
   }
   return issue.field + '：重复 ' + issue.value
 }
+
+/** 逐主键审查的展示块：一个主键一块，标题 + 一行口径 + 每个重复值一行行号。 */
+export type PrimaryKeyFieldAuditView = {
+  title: string
+  headline: string
+  groups: string[]
+}
+
+const KEY_ORDINALS: string[] = ['第一', '第二', '第三', '第四', '第五', '第六', '第七', '第八', '第九', '第十']
+
+function keyOrderLabel(index: number): string {
+  if (index >= 0 && index < KEY_ORDINALS.length) {
+    return KEY_ORDINALS[index] + '主键'
+  }
+  return '第' + (index + 1).toString() + '主键'
+}
+
+/** 行号列表统一写成「第 2、3 行」，便于和问题行对照。 */
+function buildRowRef(rows: number[]): string {
+  let text: string = ''
+  for (let i: number = 0; i < rows.length; i++) {
+    text += (text.length > 0 ? '、' : '') + rows[i].toString()
+  }
+  return '第 ' + text + ' 行'
+}
+
+/**
+ * 把 perKey 审查结果转成页面可直接渲染的块。
+ *
+ * 为什么必须先算作用域再算明细：第二主键只该看「第一主键没覆盖的行」，
+ * 否则用户会被全表的重复数据淹没。scopeRows 就是这一层过滤后的行数。
+ */
+export function buildPrimaryKeyFieldAudits(plan: PrimaryKeyPlan): PrimaryKeyFieldAuditView[] {
+  const views: PrimaryKeyFieldAuditView[] = []
+  for (let f: number = 0; f < plan.perKey.length; f++) {
+    const audit: PrimaryKeyFieldAudit = plan.perKey[f]
+    let duplicateRows: number = 0
+    const groups: string[] = []
+    for (let g: number = 0; g < audit.duplicateGroups.length; g++) {
+      const group: PrimaryKeyDuplicateGroup = audit.duplicateGroups[g]
+      duplicateRows += group.rows.length
+      groups.push('重复值 ' + group.value + ' → ' + buildRowRef(group.rows))
+    }
+    const scopeText: string = f == 0
+      ? '作用 ' + audit.scopeRows.toString() + ' 行'
+      : '只审查前面主键未覆盖的 ' + audit.scopeRows.toString() + ' 行'
+    const headline: string = scopeText +
+      ' · 空值 ' + audit.emptyRows.length.toString() + ' 行' +
+      ' · 重复 ' + audit.duplicateGroups.length.toString() + ' 组 ' + duplicateRows.toString() + ' 行' +
+      ' · 可用 ' + audit.usableRows.toString() + ' 行'
+    views.push({
+      title: keyOrderLabel(f) + ' · ' + audit.field,
+      headline,
+      groups
+    } as PrimaryKeyFieldAuditView)
+  }
+  return views
+}

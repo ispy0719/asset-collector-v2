@@ -55,6 +55,13 @@
           <view v-if="showAudit && auditSummaryLines.length > 0" class="audit-box">
             <text v-for="line in auditSummaryLines" :key="line" class="audit-line">{{ line }}</text>
             <text v-if="auditNotice.length > 0" class="warn">{{ auditNotice }}</text>
+            <!-- 逐主键明细：每个主键一块，先给口径（作用多少行），再逐个重复值列行号。
+                 第二主键的「作用行数」是第一主键没覆盖的行，不是全表。 -->
+            <view v-for="block in auditFieldBlocks" :key="block.title" class="audit-key">
+              <text class="audit-key-title">{{ block.title }}</text>
+              <text class="audit-key-line">{{ block.headline }}</text>
+              <text v-for="group in block.groups" :key="group" class="audit-key-group">{{ group }}</text>
+            </view>
             <text class="audit-hint">向下滑动页面看全部问题行，问题项自动换行</text>
             <!-- 不用嵌套 scroll-view：真机上内层纵向手势会被外层页面抢走，只能看到前 5 行。
                  问题行直接随页面原生滚动全部展示，chip 用 flex-wrap 换行避免横向溢出。 -->
@@ -118,9 +125,11 @@ import {
   buildPrimaryKeyPlan,
   buildPrimaryKeySummaryLines,
   buildPrimaryKeyNotice,
+  buildPrimaryKeyFieldAudits,
   formatPrimaryKeyIssue
 } from '../../core/primary-key-plan.uts'
 import type { PrimaryKeyPlan } from '../../core/primary-key-plan.uts'
+import type { PrimaryKeyFieldAuditView } from '../../core/primary-key-plan.uts'
 import { parsePrimaryKeyMappings } from '../../core/primary-key-map.uts'
 import type { PrimaryKeyMapResult } from '../../core/primary-key-map.uts'
 import { toHalfWidthAscii } from '../../core/text.uts'
@@ -153,6 +162,7 @@ export default {
       auditDismissed: false,
       auditNotice: '',
       auditSummaryLines: [] as string[],
+      auditFieldBlocks: [] as PrimaryKeyFieldAuditView[],
       auditProblemRows: [] as AuditProblemRowView[],
       needsPrimaryMapping: false,
       mappingCount: 0,
@@ -324,6 +334,7 @@ export default {
         this.showAudit = false
         this.auditNotice = ''
         this.auditSummaryLines = []
+        this.auditFieldBlocks = []
         this.auditProblemRows = []
         return
       }
@@ -345,6 +356,8 @@ export default {
       // 审查结果由 core 算出，这里只转成页面要显示的文案；行数不截断。
       this.auditNotice = buildPrimaryKeyNotice(plan)
       this.auditSummaryLines = buildPrimaryKeySummaryLines(plan)
+      // 逐主键明细：第二主键只统计第一主键没覆盖的行，重复值分组带具体行号。
+      this.auditFieldBlocks = buildPrimaryKeyFieldAudits(plan)
       const rows: AuditProblemRowView[] = []
       for (let r: number = 0; r < plan.problemRows.length; r++) {
         const chips: string[] = []
@@ -767,6 +780,34 @@ export default {
   margin-top: 4px;
   font-size: 12px;
   color: #5c6370;
+  line-height: 18px;
+}
+/* 逐主键审查块：标题用字段名，口径行小一号，重复值单独灰底一行。 */
+.audit-key {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: #eceef1;
+}
+.audit-key-title {
+  font-size: 13px;
+  font-weight: bold;
+  color: #1a1a1a;
+}
+.audit-key-line {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #5c6370;
+  line-height: 18px;
+}
+.audit-key-group {
+  margin-top: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: #b26a00;
+  background-color: #fff4e5;
+  border-radius: 6px;
   line-height: 18px;
 }
 .audit-rows {

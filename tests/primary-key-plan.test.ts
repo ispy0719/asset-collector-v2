@@ -3,6 +3,7 @@ import {
   buildPrimaryKeyPlan,
   buildPrimaryKeySummaryLines,
   buildPrimaryKeyNotice,
+  buildPrimaryKeyFieldAudits,
   formatPrimaryKeyIssue
 } from '../asset-collector/core/primary-key-plan.uts'
 import type { ImportedAsset } from '../asset-collector/core/importer.uts'
@@ -202,5 +203,47 @@ describe('主键审查展示文案', () => {
     expect(buildPrimaryKeyNotice(plan)).toBe(
       '仍有 2 行无法盘点：请修正数据后重新导入，或继续配置后续主键。'
     )
+  })
+})
+
+describe('逐主键审查块', () => {
+  it('lists empty rows, duplicate groups and row numbers for one key', () => {
+    const assets = [
+      asset(2, { 资产编号: '', 财政编号: 'F1' }),
+      asset(3, { 资产编号: 'A', 财政编号: 'F2' }),
+      asset(4, { 资产编号: 'A', 财政编号: 'F3' })
+    ]
+    const plan = buildPrimaryKeyPlan(assets, ['资产编号'])
+    expect(buildPrimaryKeyFieldAudits(plan)).toEqual([
+      {
+        title: '第一主键 · 资产编号',
+        headline: '作用 3 行 · 空值 1 行 · 重复 1 组 2 行 · 可用 0 行',
+        groups: ['重复值 A → 第 3、4 行']
+      }
+    ])
+  })
+
+  it('scopes the second key to rows the first key could not cover', () => {
+    const assets = [
+      asset(2, { 资产编号: 'A', 财政编号: 'F1' }),
+      asset(3, { 资产编号: 'A', 财政编号: 'F1' }),
+      asset(4, { 资产编号: 'B', 财政编号: 'F2' })
+    ]
+    const plan = buildPrimaryKeyPlan(assets, ['资产编号', '财政编号'])
+    const views = buildPrimaryKeyFieldAudits(plan)
+    // 第 4 行第一主键就唯一，第二主键不该再审它。
+    expect(views.map(v => v.title)).toEqual(['第一主键 · 资产编号', '第二主键 · 财政编号'])
+    expect(views[0].headline).toBe('作用 3 行 · 空值 0 行 · 重复 1 组 2 行 · 可用 1 行')
+    expect(views[1].headline).toBe('只审查前面主键未覆盖的 2 行 · 空值 0 行 · 重复 1 组 2 行 · 可用 0 行')
+    expect(views[1].groups).toEqual(['重复值 F1 → 第 2、3 行'])
+  })
+
+  it('leaves groups empty when nothing duplicates', () => {
+    const assets = [
+      asset(2, { 资产编号: 'A', 财政编号: 'F1' }),
+      asset(3, { 资产编号: 'B', 财政编号: 'F2' })
+    ]
+    const plan = buildPrimaryKeyPlan(assets, ['资产编号'])
+    expect(buildPrimaryKeyFieldAudits(plan)[0].groups).toEqual([])
   })
 })

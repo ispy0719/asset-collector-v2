@@ -2,6 +2,7 @@
 
 import re
 import sys
+import tempfile
 import unittest
 import zlib
 from pathlib import Path
@@ -180,11 +181,11 @@ class ProgressTest(unittest.TestCase):
     """打印进度：分批、回填、只出未打印。"""
 
     def setUp(self):
-        self.out = ROOT / "tests" / ".tmp" / "progress"
-        if self.out.exists():
-            for item in sorted(self.out.rglob("*"), reverse=True):
-                item.unlink() if item.is_file() else item.rmdir()
-        self.out.mkdir(parents=True, exist_ok=True)
+        # 每个用例独占一个新目录，不再逐个删除共享目录里的旧文件：
+        # 批量删除会触发运行环境的删除保护，且新目录本身就保证了用例间隔离。
+        tmp_root = ROOT / "tests" / ".tmp"
+        tmp_root.mkdir(parents=True, exist_ok=True)
+        self.out = Path(tempfile.mkdtemp(prefix="progress_", dir=tmp_root))
         self.source = ROOT / "tests" / "fixtures" / "assets-source.csv"
 
     def generate(self, *extra):

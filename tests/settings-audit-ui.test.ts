@@ -48,4 +48,22 @@ describe('settings audit UI', () => {
     expect(source).toContain("this.keysStatus = '已自动保存 '")
     expect(cssBlock('.key-save')).not.toBe('')
   })
+
+  it('exposes report export inside the audit block before long problem rows', () => {
+    // 报告入口必须和审查结果在同一区域、且在几百行问题行之前，
+    // 否则用户看完摘要找不到导出按钮。
+    const auditStart = source.indexOf('class="audit-box"')
+    const reportAt = source.indexOf('@click="exportReport"')
+    const rowsAt = source.indexOf('class="audit-rows"')
+    expect(reportAt).toBeGreaterThan(auditStart)
+    expect(reportAt).toBeLessThan(rowsAt)
+    expect(source).toContain('async runReportExport(')
+    // 真的把报告写进沙箱，而不是只弹提示
+    expect(source).toContain('await files.write(path, utf8Encode(csv))')
+    // 保存到手机走系统「保存到…」界面，分享走系统分享
+    expect(source).toContain('saveWithSaf(')
+    expect(source).toContain('shareFile(path')
+    expect(source).toContain('buildPrimaryKeyReportCsv(')
+    expect(cssBlock('.report-box')).not.toBe('')
+  })
 })

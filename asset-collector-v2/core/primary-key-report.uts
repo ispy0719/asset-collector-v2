@@ -1,0 +1,234 @@
+import type { ImportedAsset } from './importer.uts'
+import type {
+  PrimaryKeyDuplicateGroup,
+  PrimaryKeyFieldAudit,
+  PrimaryKeyPlan,
+  PrimaryKeyProblemRow
+} from './primary-key-plan.uts'
+import { formatPrimaryKeyIssue } from './primary-key-plan.uts'
+import { escapeCell } from './csv-export.uts'
+import { localSecondOf } from './time.uts'
+
+/**
+ * 主键校验报告（CSV）。
+ *
+ * 报告按四段给人看：汇总、逐主键审查、重复值明细、逐行结果。
+ * 段与段之间空一行，Excel 打开时能直接分辨；所有字段统一走 escapeCell，
+ * 主键值里带逗号/引号/换行也不会把表格撑错列。
+ */
+
+const REPORT_BOM: string = '\uFEFF'
+const REPORT_EOL: string = '\r\n'
+
+function toLine(cells: string[]): string {
+  let line: string = ''
+  for (let i: number = 0; i < cells.length; i++) {
+    if (i > 0) {
+      line += ','
+    }
+    line += escapeCell(cells[i])
+  }
+  return line
+}
+
+function rowRef(rows: number[]): string {
+  let text: string = ''
+  for (let i: number = 0; i < rows.length; i++) {
+    text += (text.length > 0 ? '、' : '') + rows[i].toString()
+  }
+  return '第 ' + text + ' 行'
+}
+
+function fieldValueOf(asset: ImportedAsset, field: string): string {
+  const value: string | null = asset.fields[field]
+  return value == null ? '' : value.trim()
+}
+
+function findAsset(assets: ImportedAsset[], importRow: number): ImportedAsset | null {
+  for (let i: number = 0; i < assets.length; i++) {
+    if (assets[i].importRow == importRow) {
+      return assets[i]
+    }
+  }
+  return null
+}
+
+function keyOrderName(index: number): string {
+  if (index == 0) {
+    return '第一主键'
+  }
+  if (index == 1) {
+    return '第二主键'
+  }
+  if (index == 2) {
+    return '第三主键'
+  }
+  return '第' + (index + 1).toString() + '主键'
+}
+
+/** 逐行结果的命中描述：第一主键 / 第N主键兜底 / 全部主键都不可用。 */
+function rowResultLabel(keyIndex: number): string {
+  if (keyIndex < 0) {
+    return '全部主键都不可用'
+  }
+  if (keyIndex == 0) {
+    return '第一主键可用'
+  }
+  return '第' + (keyIndex + 1).toString() + '主键兜底'
+}
+
+/** 一行上的全部问题拼成一个单元格，用「；」分隔。 */
+function issuesText(row: PrimaryKeyProblemRow | null): string {
+  if (row == null) {
+    return ''
+  }
+  let text: string = ''
+  for (let i: number = 0; i < row.issues.length; i++) {
+    text += (text.length > 0 ? '；' : '') + formatPrimaryKeyIssue(row.issues[i])
+  }
+  return text
+}
+
+function problemRowOf(plan: PrimaryKeyPlan, importRow: number): PrimaryKeyProblemRow | null {
+  for (let i: number = 0; i < plan.problemRows.length; i++) {
+    if (plan.problemRows[i].importRow == importRow) {
+      return plan.problemRows[i]
+    }
+  }
+  return null
+}
+
+/**
+ * 生成主键校验报告文本（含 BOM 与 CRLF，可直接用 Excel / WPS 打开）。
+ * generatedAt 由调用方传入展示时间，纯函数便于单测。
+ */
+export function buildPrimaryKeyReportCsv(
+  plan: PrimaryKeyPlan,
+  assets: ImportedAsset[],
+  generatedAt: string
+): string {
+  const lines: string[] = []
+
+  // 抬头
+  lines.push(toLine(['主键校验报告']))
+  lines.push(toLine(['生成时间', generatedAt]))
+  lines.push(toLine(['主键链（按优先级）', plan.fields.join(' → ')]))
+  lines.push('')
+
+  // 一、汇总：与设置页六行摘要同口径
+  const s = plan.summary
+  lines.push(toLine(['一、汇总']))
+  lines.push(toLine(['指标', '数值']))
+  lines.push(toLine(['总行数', s.totalRows.toString()]))
+  lines.push(toLine(['第一主键可用', s.firstKeyAvailable.toString()]))
+  lines.push(toLine(['第一主键空值', s.firstKeyEmpty.toString()]))
+  lines.push(toLine(['第一主键重复', s.firstKeyDuplicate.toString()]))
+  lines.push(toLine(['需要第二主键兜底', s.needSecondKey.toString()]))
+  lines.push(toLine(['全部主键都不可用', s.allUnusable.toString()]))
+  lines.push('')
+
+  // 二、逐主键审查：作用行数体现第二主键只审前面未覆盖的行
+  lines.push(toLine(['二、逐主键审查']))
+  lines.push(toLine([
+    '主键序号',
+    '主键字段',
+    '作用行数',
+    '空值行数',
+    '空值行号',
+    '重复组数',
+    '重复行数',
+    '可用行数',
+    '不可用行数'
+  ]))
+  for (let f: number = 0; f < plan.perKey.length; f++) {
+    const audit: PrimaryKeyFieldAudit = plan.perKey[f]
+    let duplicateRows: number = 0
+    for (let g: number = 0; g < audit.duplicateGroups.length; g++) {
+      duplicateRows += audit.duplicateGroups[g].rows.length
+    }
+    lines.push(toLine([
+      (f + 1).toString(),
+      audit.field,
+      audit.scopeRows.toString(),
+      audit.emptyRows.length.toString(),
+      audit.emptyRows.length > 0 ? rowRef(audit.emptyRows) : '',
+      audit.duplicateGroups.length.toString(),
+      duplicateRows.toString(),
+      audit.usableRows.toString(),
+      audit.unavailableRows.toString()
+    ]))
+  }
+  lines.push('')
+
+  // 三、重复值明细
+  lines.push(toLine(['三、重复值明细']))
+  lines.push(toLine(['主键序号', '主键字段', '重复值', '出现行号']))
+  let duplicateLineCount: number = 0
+  for (let f: number = 0; f < plan.perKey.length; f++) {
+    const audit: PrimaryKeyFieldAudit = plan.perKey[f]
+    for (let g: number = 0; g < audit.duplicateGroups.length; g++) {
+      const group: PrimaryKeyDuplicateGroup = audit.duplicateGroups[g]
+      lines.push(toLine([
+        (f + 1).toString(),
+        audit.field,
+        group.value,
+        rowRef(group.rows)
+      ]))
+      duplicateLineCount += 1
+    }
+  }
+  if (duplicateLineCount == 0) {
+    lines.push(toLine(['', '', '无重复值', '']))
+  }
+  lines.push('')
+
+  // 四、逐行结果：每行一条，写明最终走哪把主键、值是什么、有哪些问题
+  lines.push(toLine(['四、逐行结果']))
+  lines.push(toLine(['导入行号', '结果', '命中主键', '主键值', '问题明细']))
+  for (let i: number = 0; i < plan.rows.length; i++) {
+    const importRow: number = plan.rows[i].importRow
+    const keyIndex: number = plan.rows[i].keyIndex
+    const asset: ImportedAsset | null = findAsset(assets, importRow)
+    let keyField: string = ''
+    let keyValue: string = ''
+    if (keyIndex >= 0 && keyIndex < plan.fields.length) {
+      keyField = plan.fields[keyIndex]
+      if (asset != null) {
+        keyValue = fieldValueOf(asset, keyField)
+      }
+    }
+    lines.push(toLine([
+      importRow.toString(),
+      rowResultLabel(keyIndex),
+      keyField,
+      keyValue,
+      issuesText(problemRowOf(plan, importRow))
+    ]))
+  }
+
+  let out: string = REPORT_BOM
+  for (let i: number = 0; i < lines.length; i++) {
+    out += lines[i]
+    out += REPORT_EOL
+  }
+  return out
+}
+
+/**
+ * 报告文件名：主键校验报告-20261215-171004.csv。
+ * 取本地时间到秒，避免同一分钟连点两次互相覆盖。
+ */
+export function buildPrimaryKeyReportFileName(iso: string): string {
+  const shown: string = localSecondOf(iso)
+  let digits: string = ''
+  for (let i: number = 0; i < shown.length; i++) {
+    const ch: string = shown.charAt(i)
+    if (ch >= '0' && ch <= '9') {
+      digits += ch
+    }
+  }
+  if (digits.length == 0) {
+    return '主键校验报告.csv'
+  }
+  return '主键校验报告-' + digits + '.csv'
+}

@@ -17,7 +17,10 @@ import { baseName, decodePercentPath } from '../core/uri-path.uts'
 
 // #ifdef APP-ANDROID
 import Intent from 'android.content.Intent'
+import File from 'java.io.File'
+import FileInputStream from 'java.io.FileInputStream'
 import FileOutputStream from 'java.io.FileOutputStream'
+import OutputStream from 'java.io.OutputStream'
 import InputStream from 'java.io.InputStream'
 // #endif
 
@@ -139,5 +142,121 @@ export function pickWithSaf(callback: (path: string, name: string, error: string
   // #endif
   // #ifndef APP-ANDROID
   callback('', '', '当前平台不支持系统文件选择器')
+  // #endif
+}
+
+/** 系统「保存到…」界面（ACTION_CREATE_DOCUMENT）的请求码，与选择器的 10011 错开。 */
+const SAVE_REQUEST_CODE = 10012
+/** android.content.Intent.EXTRA_TITLE 的常量值；写成字面量避免 UTS 静态字段解析差异。 */
+const EXTRA_TITLE = 'android.intent.extra.TITLE'
+
+let pendingSaveCallback: ((error: string) => void) | null = null
+let saveHandlerRegistered = false
+
+/**
+ * 把沙箱里已生成好的文件交给系统「保存到…」界面：用户在系统文件选择器里
+ * 自己挑目录（通常选 Download）并确认文件名，不依赖存储权限。
+ *
+ * 先写沙箱再由系统界面拷出，而不是直接把字节丢给 ContentResolver：
+ * 沙箱写入走的是已验证的 uni 文件接口，Android 侧只做文件到文件的复制。
+ * 回调 error：'' 成功；'CANCEL' 用户取消；其它为失败原因。
+ */
+export function saveWithSaf(
+  suggestedName: string,
+  mimeType: string,
+  sourcePath: string,
+  callback: (error: string) => void
+): void {
+  // #ifdef APP-ANDROID
+  const activity = UTSAndroid.getUniActivity()
+  if (activity == null) {
+    callback('拿不到安卓界面上下文，请退出应用重进后再试')
+    return
+  }
+  pendingSaveCallback = callback
+  if (!saveHandlerRegistered) {
+    saveHandlerRegistered = true
+    UTSAndroid.onAppActivityResult((requestCode: Int, resultCode: Int, data: Intent | null) => {
+      if (requestCode.toInt() != SAVE_REQUEST_CODE.toInt()) {
+        return
+      }
+      const cb = pendingSaveCallback
+      pendingSaveCallback = null
+      if (cb == null) {
+        return
+      }
+      if (resultCode != -1) {
+        cb('CANCEL')
+        return
+      }
+      if (data == null) {
+        cb('保存界面没有返回内容')
+        return
+      }
+      const uri = data.getData()
+      if (uri == null) {
+        cb('没有拿到保存地址')
+        return
+      }
+      const filesDir: string = activity.getFilesDir().getAbsolutePath()
+      const usrPrefix: string = 'unifile://usr'
+      let realPath: string = sourcePath
+      if (sourcePath.indexOf(usrPrefix) == 0) {
+        const rel: string = sourcePath.substring(usrPrefix.length)
+        // uni 的 unifile://usr 实际落在应用外部私有目录（FileProvider 的
+        // external_file_path），不是内部 filesDir；两个位置都试，取真实存在的那个。
+        const extDir = activity.getExternalFilesDir(null)
+        if (extDir != null) {
+          const extPath: string = extDir.getAbsolutePath() + rel
+          if (new File(extPath).exists()) {
+            realPath = extPath
+          } else {
+            realPath = filesDir + rel
+          }
+        } else {
+          realPath = filesDir + rel
+        }
+      }
+      let output: OutputStream | null = null
+      try {
+        output = activity.getContentResolver().openOutputStream(uri)
+      } catch (openError) {
+        cb('打不开所选位置：' + openError.toString())
+        return
+      }
+      const stream = output
+      if (stream == null) {
+        cb('所选位置无法写入')
+        return
+      }
+      try {
+        // 沙箱路径可能是 uni 虚拟路径 unifile://usr/...，java.io 不认，
+        // 先换算成真实目录（getFilesDir() 就是 unifile://usr 指向的位置）。
+        const input = new FileInputStream(realPath)
+        input.copyTo(stream)
+        input.close()
+        stream.flush()
+        stream.close()
+      } catch (copyError) {
+        // 复制失败时把系统界面刚创建的空文件删掉，别在 Download 里留 0 字节残骸。
+        try {
+          activity.getContentResolver().delete(uri, null, null)
+        } catch (deleteError) {
+          // 删除失败不影响错误提示
+        }
+        cb('保存失败：' + copyError.toString())
+        return
+      }
+      cb('')
+    })
+  }
+  const intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+  intent.addCategory(Intent.CATEGORY_OPENABLE)
+  intent.setType(mimeType)
+  intent.putExtra(EXTRA_TITLE, suggestedName)
+  activity.startActivityForResult(intent, SAVE_REQUEST_CODE.toInt())
+  // #endif
+  // #ifndef APP-ANDROID
+  callback('当前平台不支持系统保存界面，请用系统分享')
   // #endif
 }

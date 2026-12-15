@@ -64,6 +64,12 @@
           <view v-if="showAudit && auditSummaryLines.length > 0" class="audit-box">
             <text v-for="line in auditSummaryLines" :key="line" class="audit-line">{{ line }}</text>
             <text v-if="auditNotice.length > 0" class="warn">{{ auditNotice }}</text>
+            <!-- 报告导出入口放在明细与问题行之前：问题行可能有几百条，
+                 放后面会被顶到最底部，用户根本找不到。 -->
+            <view class="report-box">
+              <button class="mapping-btn" :disabled="reportBusy" @click="exportReport">{{ reportBusy ? '正在生成报告…' : '导出主键校验报告（CSV）' }}</button>
+              <text v-if="reportMessage.length > 0" class="mapping-msg">{{ reportMessage }}</text>
+            </view>
             <!-- 逐主键明细：每个主键一块，先给口径（作用多少行），再逐个重复值列行号。
                  第二主键的「作用行数」是第一主键没覆盖的行，不是全表。 -->
             <view v-for="block in auditFieldBlocks" :key="block.title" class="audit-key">
@@ -142,9 +148,13 @@ import type { PrimaryKeyFieldAuditView } from '../../core/primary-key-plan.uts'
 import { parsePrimaryKeyMappings } from '../../core/primary-key-map.uts'
 import type { PrimaryKeyMapResult } from '../../core/primary-key-map.uts'
 import { toHalfWidthAscii } from '../../core/text.uts'
-import { utf8Decode } from '../../core/zip-store.uts'
-import { pickWithSaf } from '../../platform/android-saf.uts'
-import { createFileGateway } from '../../platform/uni-adapters.uts'
+
+import { pickWithSaf, saveWithSaf } from '../../platform/android-saf.uts'
+import { createFileGateway, createShareGateway, sandboxRoot } from '../../platform/uni-adapters.uts'
+import { ensureDir, isShareCancelled } from '../../core/platform.uts'
+import { utf8Decode, utf8Encode } from '../../core/zip-store.uts'
+import { buildPrimaryKeyReportCsv, buildPrimaryKeyReportFileName } from '../../core/primary-key-report.uts'
+import { localSecondOf } from '../../core/time.uts'
 import { loadState, saveState } from '../../platform/persist.uts'
 import { dlog } from '../../platform/dlog.uts'
 
@@ -176,6 +186,8 @@ export default {
       auditFieldBlocks: [] as PrimaryKeyFieldAuditView[],
       auditProblemRows: [] as AuditProblemRowView[],
       needsPrimaryMapping: false,
+      reportBusy: false,
+      reportMessage: '',
       mappingCount: 0,
       mappingBusy: false,
       mappingMessage: '',
@@ -622,6 +634,75 @@ export default {
       } finally {
         this.keysSaving = false
       }
+    },
+    /** 导出报告前先选通道：保存到手机（系统文件界面自选目录）或直接系统分享。 */
+    exportReport() {
+      if (this.reportBusy) {
+        return
+      }
+      const state: AppState = getState()
+      if (state.assets.length == 0 || state.settings.primaryKeyFields.length == 0) {
+        uni.showToast({ title: '请先配置主键', icon: 'none' })
+        return
+      }
+      this.reportMessage = ''
+      uni.showActionSheet({
+        itemList: ['保存到手机（自选目录，如 Download）', '系统分享'],
+        success: (res) => {
+          this.runReportExport(res.tapIndex)
+        },
+        fail: (fail) => {
+          this.reportMessage = ''
+        }
+      })
+    },
+    async runReportExport(channel: number) {
+      this.reportBusy = true
+      this.reportMessage = '正在生成报告…'
+      try {
+        const state: AppState = getState()
+        const plan: PrimaryKeyPlan = buildPrimaryKeyPlan(state.assets, state.settings.primaryKeyFields)
+        const nowIso: string = new Date().toISOString()
+        const csv: string = buildPrimaryKeyReportCsv(plan, state.assets, localSecondOf(nowIso))
+        const fileName: string = buildPrimaryKeyReportFileName(nowIso)
+        const files = createFileGateway()
+        const dir: string = sandboxRoot() + '/reports'
+        await ensureDir(files, dir)
+        const path: string = dir + '/' + fileName
+        await files.write(path, utf8Encode(csv))
+
+        if (channel == 0) {
+          // 保存到手机：交给系统「保存到…」界面，用户在文件选择器里自己挑目录。
+          this.reportMessage = '请选择保存位置…'
+          saveWithSaf(fileName, 'text/csv', path, (error: string) => {
+            if (error == 'CANCEL') {
+              this.reportMessage = '已取消保存，报告未另存'
+            } else if (error.length > 0) {
+              this.reportMessage = '保存失败：' + error
+            } else {
+              this.reportMessage = '报告已保存：' + fileName
+              uni.showToast({ title: '报告已保存', icon: 'success' })
+            }
+            this.reportBusy = false
+          })
+          return
+        }
+
+        try {
+          await createShareGateway().shareFile(path, '主键校验报告')
+          this.reportMessage = '已发起分享：' + fileName
+        } catch (error) {
+          if (isShareCancelled(error)) {
+            this.reportMessage = '已取消分享，报告仍保存在应用目录中'
+          } else {
+            this.reportMessage = '分享失败：' + error.toString()
+          }
+        }
+        this.reportBusy = false
+      } catch (error) {
+        this.reportMessage = '导出失败：' + error.toString()
+        this.reportBusy = false
+      }
     }
   }
 }
@@ -743,6 +824,10 @@ export default {
 }
 .mapping-box {
   margin-top: 10px;
+}
+.report-box {
+  margin-top: 4px;
+  margin-bottom: 4px;
 }
 .mapping-btn {
   margin-top: 10px;
